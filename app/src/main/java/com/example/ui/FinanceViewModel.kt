@@ -8,7 +8,13 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.db.AppDatabase
+import com.example.data.model.Account
+import com.example.data.model.AccountType
 import com.example.data.model.Budget
+import com.example.data.model.DEFAULT_ACCOUNT_ID
+import com.example.data.model.PendingEvent
+import com.example.data.model.Transfer
+import com.example.domain.AccountBalances
 import com.example.data.model.Transaction
 import com.example.data.model.SavingGoal
 import com.example.data.model.RecurringBill
@@ -52,7 +58,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val BACKUP_APP_ID = "uangku"
-private const val BACKUP_VERSION = 1
+private const val BACKUP_VERSION = 2 // 1 = v2 app (tanpa rekening/transfer), masih bisa dipulihkan
 private const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
 
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
@@ -65,6 +71,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val allBudgets: StateFlow<List<Budget>>
     val allSavingGoals: StateFlow<List<SavingGoal>>
     val allRecurringBills: StateFlow<List<RecurringBill>>
+    val allAccounts: StateFlow<List<Account>>
+    val allTransfers: StateFlow<List<Transfer>>
+    val pendingEvents: StateFlow<List<PendingEvent>>
+    /** Saldo per id rekening. */
+    val accountBalances: StateFlow<Map<Int, Double>>
 
     private val prefs = application.getSharedPreferences("uangku_prefs", Context.MODE_PRIVATE)
 
@@ -148,6 +159,24 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             initialValue = emptyList()
         )
 
+        allAccounts = repository.allAccounts.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        allTransfers = repository.allTransfers.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        pendingEvents = repository.openPendingEvents.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
         allSavingGoals = repository.allSavingGoals.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -193,8 +222,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }.sumOf { it.amount }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
-        totalBalance = combine(totalIncome, totalExpense) { inc, exp ->
-            baseBalance + inc - exp
+        accountBalances = combine(allAccounts, allTransactions, allTransfers) { accounts, txs, transfers ->
+            AccountBalances.compute(accounts, txs, transfers)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+        totalBalance = combine(allAccounts, accountBalances) { accounts, balances ->
+            baseBalance + AccountBalances.total(accounts, balances)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), baseBalance)
 
         mlInsights = combine(allTransactions, userName, selectedCurrency, usdToIdrRate) { txs, name, curr, rate ->
@@ -432,7 +465,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // --- Transactions Actions ---
-    fun addTransaction(title: String, amount: Double, type: String, category: String, bankSource: String? = null) {
+    fun addTransaction(
+        title: String,
+        amount: Double,
+        type: String,
+        category: String,
+        bankSource: String? = null,
+        accountId: Int = DEFAULT_ACCOUNT_ID
+    ) {
         if (amount <= 0.0 || amount.isNaN() || amount.isInfinite() || title.isBlank()) return
         viewModelScope.launch {
             val transaction = Transaction(
@@ -440,11 +480,48 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 amount = amount,
                 type = if (type == "INCOME") "INCOME" else "EXPENSE",
                 category = category,
-                bankSource = bankSource
+                bankSource = bankSource,
+                accountId = accountId
             )
             repository.insertTransaction(transaction)
             triggerAutoSync()
         }
+    }
+
+    // --- Rekening & transfer ---
+    fun addAccount(name: String, type: String, providerKey: String? = null, initialBalance: Double = 0.0) {
+        if (name.isBlank() || initialBalance.isNaN() || initialBalance.isInfinite()) return
+        viewModelScope.launch {
+            repository.insertAccount(
+                Account(name = name.trim(), type = type, providerKey = providerKey, initialBalance = initialBalance)
+            )
+        }
+    }
+
+    fun updateAccount(account: Account) {
+        if (account.name.isBlank()) return
+        viewModelScope.launch { repository.updateAccount(account.copy(name = account.name.trim())) }
+    }
+
+    /** Rekening bawaan tidak bisa diarsipkan; riwayatnya tetap dipakai transaksi lama. */
+    fun setAccountArchived(account: Account, archived: Boolean) {
+        if (account.id == DEFAULT_ACCOUNT_ID) return
+        viewModelScope.launch { repository.updateAccount(account.copy(isArchived = archived)) }
+    }
+
+    fun addTransfer(fromAccountId: Int, toAccountId: Int, amount: Double, fee: Double = 0.0, note: String = "") {
+        if (fromAccountId == toAccountId) return
+        if (amount <= 0.0 || amount.isNaN() || amount.isInfinite()) return
+        if (fee < 0.0 || fee.isNaN() || fee.isInfinite()) return
+        viewModelScope.launch {
+            repository.insertTransfer(
+                Transfer(fromAccountId = fromAccountId, toAccountId = toAccountId, amount = amount, fee = fee, note = note.trim())
+            )
+        }
+    }
+
+    fun deleteTransfer(transfer: Transfer) {
+        viewModelScope.launch { repository.deleteTransfer(transfer) }
     }
 
     fun parseAndAddNotification(packageName: String, title: String, text: String): Boolean {
@@ -781,9 +858,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     val parsed = parseBackup(readBackupText(uri))
                     database.withTransaction {
                         repository.clearAllTransactions()
+                        repository.clearAllTransfers()
+                        repository.clearAllAccounts()
                         repository.clearBudgets()
                         repository.clearAllSavingGoals()
                         repository.clearAllRecurringBills()
+                        val restoredAccounts = if (parsed.accounts.any { it.id == DEFAULT_ACCOUNT_ID }) {
+                            parsed.accounts
+                        } else {
+                            listOf(Account(id = DEFAULT_ACCOUNT_ID, name = "Dompet", type = AccountType.CASH)) + parsed.accounts
+                        }
+                        restoredAccounts.forEach { repository.insertAccount(it) }
+                        parsed.transfers.forEach { repository.insertTransfer(it) }
                         parsed.transactions.forEach { repository.insertTransaction(it) }
                         parsed.budgets.forEach { repository.insertBudget(it) }
                         parsed.goals.forEach { repository.insertSavingGoal(it) }
@@ -801,6 +887,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val budgets = repository.allBudgets.first()
         val goals = repository.allSavingGoals.first()
         val bills = repository.allRecurringBills.first()
+        val accounts = repository.getAccounts()
+        val transfers = repository.allTransfers.first()
 
         val root = JSONObject()
         root.put("app", BACKUP_APP_ID)
@@ -816,6 +904,34 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     put("category", tx.category)
                     put("timestamp", tx.timestamp)
                     put("bankSource", tx.bankSource ?: JSONObject.NULL)
+                    put("accountId", tx.accountId)
+                })
+            }
+        })
+        root.put("accounts", JSONArray().also { arr ->
+            accounts.forEach { a ->
+                arr.put(JSONObject().apply {
+                    put("id", a.id)
+                    put("name", a.name)
+                    put("type", a.type)
+                    put("providerKey", a.providerKey ?: JSONObject.NULL)
+                    put("initialBalance", a.initialBalance)
+                    put("isArchived", a.isArchived)
+                    put("createdAt", a.createdAt)
+                })
+            }
+        })
+        root.put("transfers", JSONArray().also { arr ->
+            transfers.forEach { t ->
+                arr.put(JSONObject().apply {
+                    put("id", t.id)
+                    put("fromAccountId", t.fromAccountId)
+                    put("toAccountId", t.toAccountId)
+                    put("amount", t.amount)
+                    put("fee", t.fee)
+                    put("timestamp", t.timestamp)
+                    put("note", t.note)
+                    put("source", t.source)
                 })
             }
         })
@@ -857,6 +973,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private class ParsedBackup(
+        val accounts: List<Account>,
+        val transfers: List<Transfer>,
         val transactions: List<Transaction>,
         val budgets: List<Budget>,
         val goals: List<SavingGoal>,
@@ -903,7 +1021,35 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     type = type,
                     category = o.getString("category"),
                     timestamp = o.getLong("timestamp"),
-                    bankSource = if (o.isNull("bankSource")) null else o.getString("bankSource")
+                    bankSource = if (o.isNull("bankSource")) null else o.getString("bankSource"),
+                    accountId = o.optInt("accountId", DEFAULT_ACCOUNT_ID)
+                )
+            }
+            // Format 1 belum punya rekening dan transfer; kunci yang tidak ada dianggap kosong.
+            val accounts = (root.optJSONArray("accounts") ?: JSONArray()).mapObjects { o ->
+                Account(
+                    id = o.getInt("id"),
+                    name = o.getString("name"),
+                    type = o.getString("type"),
+                    providerKey = if (o.isNull("providerKey")) null else o.getString("providerKey"),
+                    initialBalance = o.getDouble("initialBalance"),
+                    isArchived = o.optBoolean("isArchived", false),
+                    createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                )
+            }
+            val transfers = (root.optJSONArray("transfers") ?: JSONArray()).mapObjects { o ->
+                val amount = o.getDouble("amount")
+                val fee = o.getDouble("fee")
+                if (!amount.isFinite() || !fee.isFinite()) throw IllegalArgumentException("Ada transfer dengan nominal tidak valid.")
+                Transfer(
+                    id = o.getInt("id"),
+                    fromAccountId = o.getInt("fromAccountId"),
+                    toAccountId = o.getInt("toAccountId"),
+                    amount = amount,
+                    fee = fee,
+                    timestamp = o.getLong("timestamp"),
+                    note = o.optString("note", ""),
+                    source = o.optString("source", "MANUAL")
                 )
             }
             val budgets = root.getJSONArray("budgets").mapObjects { o ->
@@ -934,7 +1080,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     lastClaimedTimestamp = o.getLong("lastClaimedTimestamp")
                 )
             }
-            return ParsedBackup(txs, budgets, goals, bills)
+            return ParsedBackup(accounts, transfers, txs, budgets, goals, bills)
         } catch (e: JSONException) {
             throw IllegalArgumentException("Berkas cadangan rusak atau tidak lengkap.")
         }
@@ -1971,11 +2117,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     // --- Private Initializer & Seeds ---
     private suspend fun seedInitialDataIfNeeded() {
-        // Versi lama punya simulasi "hubungkan bank" yang menyuntik saldo dan transaksi palsu.
-        // Bersihkan sekali supaya saldo dan laporan hanya berisi catatan asli.
-        if (!prefs.getBoolean("sandbox_bank_data_purged", false)) {
-            repository.purgeSandboxBankData()
-            prefs.edit().putBoolean("sandbox_bank_data_purged", true).apply()
+        // Pastikan rekening bawaan "Dompet" selalu ada (instalasi baru, atau setelah restore).
+        if (repository.getAccounts().none { it.id == DEFAULT_ACCOUNT_ID }) {
+            repository.insertAccount(
+                Account(id = DEFAULT_ACCOUNT_ID, name = "Dompet", type = AccountType.CASH)
+            )
         }
 
         // Clear previous dummy seed data if present so users have a clean slate starting from 0
@@ -1983,7 +2129,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (list.any { it.title == "Gaji Pekerjaan Utama" }) {
             repository.clearAllTransactions()
             repository.clearBudgets()
-            repository.clearBankConnections()
         }
 
         // We do not prepopulate dummy target menabung or dummy recurring bills per user request

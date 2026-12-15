@@ -6,7 +6,9 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.example.data.model.BankConnection
+import com.example.data.model.Account
+import com.example.data.model.PendingEvent
+import com.example.data.model.Transfer
 import com.example.data.model.Budget
 import com.example.data.model.Transaction
 import com.example.data.model.SavingGoal
@@ -35,10 +37,6 @@ interface FinanceDao {
     @Query("DELETE FROM transactions")
     suspend fun clearAllTransactions()
 
-    // Transaksi contoh dari simulasi "koneksi bank" versi lama. Fitur itu sudah dibuang.
-    @Query("DELETE FROM transactions WHERE bankSource LIKE '% Sandbox'")
-    suspend fun deleteSandboxTransactions()
-
     // --- Budgets ---
     @Query("SELECT * FROM budgets")
     fun getAllBudgets(): Flow<List<Budget>>
@@ -58,21 +56,47 @@ interface FinanceDao {
     @Query("DELETE FROM budgets")
     suspend fun clearBudgets()
 
-    // --- Bank Connections ---
-    @Query("SELECT * FROM bank_connections")
-    fun getAllBankConnections(): Flow<List<BankConnection>>
+    // --- Accounts ---
+    @Query("SELECT * FROM accounts ORDER BY id")
+    fun getAllAccounts(): Flow<List<Account>>
 
-    @Query("SELECT * FROM bank_connections WHERE bankId = :bankId LIMIT 1")
-    suspend fun getBankConnectionById(bankId: String): BankConnection?
+    @Query("SELECT * FROM accounts ORDER BY id")
+    suspend fun getAllAccountsList(): List<Account>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertBankConnection(connection: BankConnection)
+    suspend fun insertAccount(account: Account): Long
 
     @Update
-    suspend fun updateBankConnection(connection: BankConnection)
+    suspend fun updateAccount(account: Account)
 
-    @Query("DELETE FROM bank_connections")
-    suspend fun clearBankConnections()
+    @Query("DELETE FROM accounts")
+    suspend fun clearAllAccounts()
+
+    // --- Transfers ---
+    @Query("SELECT * FROM transfers ORDER BY timestamp DESC")
+    fun getAllTransfers(): Flow<List<Transfer>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransfer(transfer: Transfer)
+
+    @Delete
+    suspend fun deleteTransfer(transfer: Transfer)
+
+    @Query("DELETE FROM transfers")
+    suspend fun clearAllTransfers()
+
+    // --- Pending notification events ---
+    @Query("SELECT * FROM pending_events WHERE status = 'OPEN' ORDER BY postTime DESC")
+    fun getOpenPendingEvents(): Flow<List<PendingEvent>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPendingEvent(event: PendingEvent): Long
+
+    @Update
+    suspend fun updatePendingEvent(event: PendingEvent)
+
+    @Query("DELETE FROM pending_events")
+    suspend fun clearAllPendingEvents()
 
     // --- Saving Goals ---
     @Query("SELECT * FROM saving_goals")

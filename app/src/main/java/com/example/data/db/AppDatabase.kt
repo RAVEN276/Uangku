@@ -6,15 +6,20 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.data.model.BankConnection
+import com.example.data.model.Account
+import com.example.data.model.PendingEvent
+import com.example.data.model.Transfer
 import com.example.data.model.Budget
 import com.example.data.model.Transaction
 import com.example.data.model.SavingGoal
 import com.example.data.model.RecurringBill
 
 @Database(
-    entities = [Transaction::class, Budget::class, BankConnection::class, SavingGoal::class, RecurringBill::class],
-    version = 2,
+    entities = [
+        Transaction::class, Budget::class, Account::class, Transfer::class,
+        PendingEvent::class, SavingGoal::class, RecurringBill::class
+    ],
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -68,6 +73,41 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v3: rekening, transfer, dan antrean notifikasi yang perlu dikonfirmasi.
+         * Semua transaksi lama masuk ke rekening bawaan "Dompet" (id 1).
+         * Simulasi "koneksi bank" dari v2 dibuang beserta transaksi contohnya.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `accounts` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `type` TEXT NOT NULL, `providerKey` TEXT, `initialBalance` REAL NOT NULL, `isArchived` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "INSERT INTO `accounts` (`id`, `name`, `type`, `providerKey`, `initialBalance`, `isArchived`, `createdAt`) " +
+                        "VALUES (1, 'Dompet', 'CASH', NULL, 0.0, 0, ${System.currentTimeMillis()})"
+                )
+
+                db.execSQL("DELETE FROM `transactions` WHERE `bankSource` LIKE '% Sandbox'")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `accountId` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_accountId` ON `transactions` (`accountId`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `transfers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromAccountId` INTEGER NOT NULL, `toAccountId` INTEGER NOT NULL, `amount` REAL NOT NULL, `fee` REAL NOT NULL, `timestamp` INTEGER NOT NULL, `note` TEXT NOT NULL, `source` TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_timestamp` ON `transfers` (`timestamp`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_fromAccountId` ON `transfers` (`fromAccountId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_toAccountId` ON `transfers` (`toAccountId`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pending_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `packageName` TEXT NOT NULL, `title` TEXT NOT NULL, `body` TEXT NOT NULL, `postTime` INTEGER NOT NULL, `suggestedKind` TEXT, `suggestedAmount` REAL, `confidence` INTEGER NOT NULL, `status` TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pending_events_postTime` ON `pending_events` (`postTime`)")
+
+                db.execSQL("DROP TABLE IF EXISTS `bank_connections`")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -75,7 +115,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "uangku_database"
                 )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build().also { INSTANCE = it }
             }
