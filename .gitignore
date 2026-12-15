@@ -16,3 +16,10 @@
 local.properties
 .env
 debug.keystore
+
+# toolchain lokal
+/android-sdk/
+/gradle-9.9.4/
+/platform-tools/
+/app/build/
+/.gradle/

@@ -84,7 +84,7 @@ data class VirtualBadge(
     val id: String,
     val name: String,
     val description: String,
-    val icon: String, // misal "🛡️", "🎯", "🏆", "👑", "🌟"
+    val icon: String, // kunci ikon: "shield", "target", "trophy", "crown", "star" (dipetakan ke ikon Material di UI)
     val isUnlocked: Boolean = false,
     val unlockProgressText: String = ""
 )

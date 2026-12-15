@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.uangku.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 22
-    versionName = "2.2"
+    versionCode = 225
+    versionName = "2.2.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -56,6 +56,11 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+}
+
+// Simpan skema Room per versi ke app/schemas supaya migrasi bisa diuji dan diaudit.
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

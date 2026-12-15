@@ -73,6 +73,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -1235,7 +1240,12 @@ fun BudgetScreen(
                             .background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = badge.icon, fontSize = 56.sp)
+                        Icon(
+                            imageVector = badgeIconFor(badge.icon),
+                            contentDescription = badge.name,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(52.dp)
+                        )
                     }
                     
                     Text(
@@ -1426,4 +1436,12 @@ fun SavingGoalCard(
             }
         }
     }
+}
+
+private fun badgeIconFor(key: String): androidx.compose.ui.graphics.vector.ImageVector = when (key) {
+    "shield" -> Icons.Default.Shield
+    "target" -> Icons.Default.TrackChanges
+    "trophy" -> Icons.Default.EmojiEvents
+    "crown" -> Icons.Default.WorkspacePremium
+    else -> Icons.Default.Star
 }

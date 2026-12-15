@@ -1,4 +1,4 @@
-# Motion language — Dompetku
+# Motion language — Uangku
 
 ## Design system
 Material 3 Expressive motion system with organic spring-based physics, tonal color harmony, and calm data transitions.

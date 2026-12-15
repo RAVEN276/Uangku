@@ -73,6 +73,7 @@ fun AuthScreen(
     var enteredPin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf(false) }
     var showErrorMessage by remember { mutableStateOf(false) }
+    var lockoutSeconds by remember { mutableStateOf(viewModel.pinLockoutRemainingSeconds()) }
     var hasAutoPrompted by rememberSaveable { mutableStateOf(false) }
 
     val isBiometricSupported = remember(context) {
@@ -92,6 +93,13 @@ fun AuthScreen(
         }
     }
 
+    LaunchedEffect(lockoutSeconds) {
+        if (lockoutSeconds > 0) {
+            kotlinx.coroutines.delay(1000)
+            lockoutSeconds = viewModel.pinLockoutRemainingSeconds()
+        }
+    }
+
     LaunchedEffect(pinError) {
         if (pinError) {
             showErrorMessage = true
@@ -103,13 +111,14 @@ fun AuthScreen(
     }
 
     val handleDigitInput = { digit: String ->
-        if (enteredPin.length < 4 && !pinError) {
+        if (enteredPin.length < 4 && !pinError && lockoutSeconds == 0) {
             showErrorMessage = false
             enteredPin += digit
             if (enteredPin.length == 4) {
                 val success = viewModel.login(enteredPin)
                 if (!success) {
                     pinError = true
+                    lockoutSeconds = viewModel.pinLockoutRemainingSeconds()
                 }
             }
         }
@@ -219,7 +228,9 @@ fun AuthScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = if (showErrorMessage) {
+                    text = if (lockoutSeconds > 0) {
+                        com.example.ui.util.AppStrings.authPinLocked(appLanguage, lockoutSeconds)
+                    } else if (showErrorMessage) {
                         com.example.ui.util.AppStrings.authPinIncorrect(appLanguage)
                     } else if (enteredPin.isEmpty()) {
                         com.example.ui.util.AppStrings.authEnterPinPrompt(appLanguage)
@@ -227,7 +238,7 @@ fun AuthScreen(
                         com.example.ui.util.AppStrings.authVerifying(appLanguage)
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (showErrorMessage) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (showErrorMessage || lockoutSeconds > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )

@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.db.AppDatabase
-import com.example.data.model.BankConnection
 import com.example.data.model.Budget
 import com.example.data.model.Transaction
 import com.example.data.model.SavingGoal
@@ -43,19 +42,36 @@ import java.io.FileOutputStream
 import java.io.ByteArrayOutputStream
 import java.util.Calendar
 import com.example.service.LocalFinanceMLEngine
+import com.example.security.PinStore
+import android.net.Uri
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+private const val BACKUP_APP_ID = "uangku"
+private const val BACKUP_VERSION = 1
+private const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
 
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val database: AppDatabase = AppDatabase.getDatabase(application)
     private val repository: FinanceRepository
 
     // --- State Management ---
     val allTransactions: StateFlow<List<Transaction>>
     val allBudgets: StateFlow<List<Budget>>
-    val allBankConnections: StateFlow<List<BankConnection>>
     val allSavingGoals: StateFlow<List<SavingGoal>>
     val allRecurringBills: StateFlow<List<RecurringBill>>
 
     private val prefs = application.getSharedPreferences("uangku_prefs", Context.MODE_PRIVATE)
+
+    init {
+        // Harus jalan sebelum state PIN di bawah dibaca dari prefs.
+        PinStore.migrateLegacy(prefs)
+    }
 
     // UI Interactive States
     private val _isSyncing = MutableStateFlow(false)
@@ -77,9 +93,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     private val _biometricsEnabled = MutableStateFlow(prefs.getBoolean("biometrics_enabled", false))
     val biometricsEnabled = _biometricsEnabled.asStateFlow()
-
-    private val _userPin = MutableStateFlow(prefs.getString("user_pin", "1234") ?: "1234")
-    val userPin = _userPin.asStateFlow()
 
     private val _themeDark = MutableStateFlow(prefs.getBoolean("theme_dark", false))
     val themeDark = _themeDark.asStateFlow()
@@ -121,7 +134,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val mlInsights: StateFlow<LocalFinanceMLEngine.MLInsight?>
 
     init {
-        val database = AppDatabase.getDatabase(application)
         repository = FinanceRepository(database.financeDao())
 
         allTransactions = repository.allTransactions.stateIn(
@@ -131,12 +143,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         )
 
         allBudgets = repository.allBudgets.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
-        allBankConnections = repository.allBankConnections.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
@@ -187,9 +193,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }.sumOf { it.amount }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
-        totalBalance = combine(totalIncome, totalExpense, allBankConnections) { inc, exp, banks ->
-            val connectedBanksBalance = banks.filter { it.isConnected }.sumOf { it.balance }
-            baseBalance + inc - exp + connectedBanksBalance
+        totalBalance = combine(totalIncome, totalExpense) { inc, exp ->
+            baseBalance + inc - exp
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), baseBalance)
 
         mlInsights = combine(allTransactions, userName, selectedCurrency, usdToIdrRate) { txs, name, curr, rate ->
@@ -226,26 +231,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         return LocalFinanceMLEngine.cleanAndPrepareTrainingData(allTransactions.value)
     }
 
-    // --- Biometric Lock Control ---
+    // --- PIN & Biometric Lock Control ---
     fun login(pin: String): Boolean {
-        return if (pin == _userPin.value) {
-            _isLocked.value = false
-            true
-        } else {
-            false
-        }
+        val success = PinStore.check(prefs, pin)
+        if (success) _isLocked.value = false
+        return success
     }
 
-    fun triggerBiometricUnlock() {
-        viewModelScope.launch {
-            _isSyncing.value = true
-            delay(800) // Beautiful scanning simulation
-            _isSyncing.value = false
-            _isLocked.value = false
-        }
+    /** Sisa detik jeda kunci setelah PIN salah berulang. 0 berarti boleh mencoba lagi. */
+    fun pinLockoutRemainingSeconds(): Int {
+        val ms = PinStore.lockoutRemainingMs(prefs)
+        return ((ms + 999L) / 1000L).toInt()
     }
 
     fun unlockWithBiometrics() {
+        PinStore.resetAttempts(prefs)
         _isLocked.value = false
     }
 
@@ -259,18 +259,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setOnboardingCompleted(name: String, pinEnabled: Boolean, pin: String, biomEnabled: Boolean) {
+        val usePin = pinEnabled && PinStore.setPin(prefs, pin)
+        if (!usePin) PinStore.clear(prefs)
         prefs.edit().apply {
             putString("user_name", name)
             putBoolean("is_onboarded", true)
-            putBoolean("is_pin_enabled", pinEnabled)
-            putString("user_pin", if (pinEnabled) pin else "")
+            putBoolean("is_pin_enabled", usePin)
             putBoolean("biometrics_enabled", biomEnabled)
             apply()
         }
         _userName.value = name
         _isOnboarded.value = true
-        _isPinEnabled.value = pinEnabled
-        _userPin.value = if (pinEnabled) pin else ""
+        _isPinEnabled.value = usePin
         _biometricsEnabled.value = biomEnabled
         _isLocked.value = false
     }
@@ -280,19 +280,27 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         _biometricsEnabled.value = enabled
     }
 
-    fun setPin(newPin: String) {
-        if (newPin.length == 4 && newPin.all { it.isDigit() }) {
-            prefs.edit().putString("user_pin", newPin).apply()
-            _userPin.value = newPin
-        }
+    /** Simpan PIN baru (hash) dan nyalakan kunci PIN. Mengembalikan false bila PIN bukan 4 digit angka. */
+    fun setPin(newPin: String): Boolean {
+        if (!PinStore.setPin(prefs, newPin)) return false
+        prefs.edit().putBoolean("is_pin_enabled", true).apply()
+        _isPinEnabled.value = true
+        return true
     }
 
+    /**
+     * Mematikan kunci menghapus PIN. Menyalakan lagi hanya berhasil bila PIN sudah tersimpan;
+     * kalau belum, panggil [setPin] dulu.
+     */
     fun togglePinEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("is_pin_enabled", enabled).apply()
-        _isPinEnabled.value = enabled
-        if (!enabled) {
-            _userPin.value = ""
-            prefs.edit().remove("user_pin").apply()
+        if (enabled) {
+            if (!PinStore.hasPin(prefs)) return
+            prefs.edit().putBoolean("is_pin_enabled", true).apply()
+            _isPinEnabled.value = true
+        } else {
+            PinStore.clear(prefs)
+            prefs.edit().putBoolean("is_pin_enabled", false).apply()
+            _isPinEnabled.value = false
         }
     }
 
@@ -668,98 +676,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- Secure Bank Connection & Sandbox Transaction Integration ---
-    fun connectBank(bankId: String) {
-        viewModelScope.launch {
-            _isSyncing.value = true
-            delay(1500) // Connect handshake simulation
-
-            val defaultBalance = when (bankId) {
-                "bca" -> 15450000.0
-                "mandiri" -> 24500000.0
-                "bni" -> 8500000.0
-                "bri" -> 6200000.0
-                else -> 5000000.0
-            }
-
-            val bankName = when (bankId) {
-                "bca" -> "BCA Sandbox"
-                "mandiri" -> "Mandiri Sandbox"
-                "bni" -> "BNI Sandbox"
-                "bri" -> "BRI Sandbox"
-                else -> "Bank Sandbox"
-            }
-
-            val accountNumber = when (bankId) {
-                "bca" -> "8023-4412-11"
-                "mandiri" -> "113-00124-99"
-                "bni" -> "0911-3442-21"
-                "bri" -> "3201-9023-45"
-                else -> "0011-2233-44"
-            }
-
-            val connection = BankConnection(
-                bankId = bankId,
-                bankName = bankName,
-                accountNumber = accountNumber,
-                balance = defaultBalance,
-                isConnected = true,
-                lastSyncTime = System.currentTimeMillis()
-            )
-
-            repository.insertBankConnection(connection)
-
-            // Inject automatically imported items based on securely linked simulator
-            injectBankSandboxTransactions(bankId, bankName)
-
-            _isSyncing.value = false
-        }
-    }
-
-    fun disconnectBank(bankId: String) {
-        viewModelScope.launch {
-            val connection = repository.getBankConnectionById(bankId)
-            if (connection != null) {
-                repository.insertBankConnection(connection.copy(isConnected = false))
-                // Clean bank imported transactions if needed
-            }
-            triggerAutoSync()
-        }
-    }
-
-    private suspend fun injectBankSandboxTransactions(bankId: String, bankName: String) {
-        val format = SimpleDateFormat("dd MMM", Locale("id", "ID"))
-        val dateStr = format.format(Date())
-
-        val sandboxTransactions = when (bankId) {
-            "bca" -> listOf(
-                Transaction(title = "Gaji Bulanan PT Telkom", amount = 8500000.0, type = "INCOME", category = "Gaji", bankSource = bankName),
-                Transaction(title = "Langganan Netflix", amount = 186000.0, type = "EXPENSE", category = "Hiburan", bankSource = bankName),
-                Transaction(title = "Bunga Deposito BCA", amount = 450000.0, type = "INCOME", category = "Investasi", bankSource = bankName)
-            )
-            "mandiri" -> listOf(
-                Transaction(title = "Transfer Masuk (Dana Ayah)", amount = 2500000.0, type = "INCOME", category = "Gaji", bankSource = bankName),
-                Transaction(title = "Bayar Token Listrik PLN", amount = 300000.0, type = "EXPENSE", category = "Belanja", bankSource = bankName),
-                Transaction(title = "Biaya Admin Mandiri", amount = 12500.0, type = "EXPENSE", category = "Lainnya", bankSource = bankName)
-            )
-            "bni" -> listOf(
-                Transaction(title = "Hasil Jual Reksa Dana", amount = 3200000.0, type = "INCOME", category = "Investasi", bankSource = bankName),
-                Transaction(title = "Tagihan Wifi Indihome", amount = 405000.0, type = "EXPENSE", category = "Transportasi", bankSource = bankName)
-            )
-            "bri" -> listOf(
-                Transaction(title = "Penjualan Toko Online", amount = 1450000.0, type = "INCOME", category = "Gaji", bankSource = bankName),
-                Transaction(title = "Biaya Parkir & Bensin", amount = 85000.0, type = "EXPENSE", category = "Transportasi", bankSource = bankName)
-            )
-            else -> listOf(
-                Transaction(title = "Koneksi Bank Bonus", amount = 50000.0, type = "INCOME", category = "Lainnya", bankSource = bankName)
-            )
-        }
-
-        for (tx in sandboxTransactions) {
-            repository.insertTransaction(tx)
-        }
-    }
-
     // --- Financial Reports & Data Exporting (PDF / Excel Format Report) ---
     private fun saveToDownloadFolder(context: Context, fileName: String, content: String, mimeType: String): String? {
         val resolver = context.contentResolver
@@ -834,6 +750,198 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
         return null
     }
+
+    // --- Cadangan & pemulihan JSON ---
+    // Isi: transaksi, anggaran, target menabung, tagihan rutin. PIN dan pengaturan tidak ikut.
+
+    /** Tulis cadangan JSON ke folder Download. [onDone] menerima path file, atau null bila gagal. */
+    fun exportBackupJson(context: Context, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                try {
+                    val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
+                    saveToDownloadFolder(context, "Cadangan_Uangku_$stamp.json", buildBackupJson(), "application/json")
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            onDone(path)
+        }
+    }
+
+    /**
+     * Pulihkan dari berkas cadangan. Berkas dibaca dan diperiksa penuh dulu; data lama baru diganti
+     * di dalam satu transaksi database, jadi berkas rusak tidak menghapus apa pun.
+     * [onDone] menerima jumlah transaksi yang dipulihkan, atau error berisi pesan untuk pengguna.
+     */
+    fun importBackupJson(uri: Uri, onDone: (Result<Int>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val parsed = parseBackup(readBackupText(uri))
+                    database.withTransaction {
+                        repository.clearAllTransactions()
+                        repository.clearBudgets()
+                        repository.clearAllSavingGoals()
+                        repository.clearAllRecurringBills()
+                        parsed.transactions.forEach { repository.insertTransaction(it) }
+                        parsed.budgets.forEach { repository.insertBudget(it) }
+                        parsed.goals.forEach { repository.insertSavingGoal(it) }
+                        parsed.bills.forEach { repository.insertRecurringBill(it) }
+                    }
+                    parsed.transactions.size
+                }
+            }
+            onDone(result)
+        }
+    }
+
+    private suspend fun buildBackupJson(): String {
+        val txs = repository.allTransactions.first()
+        val budgets = repository.allBudgets.first()
+        val goals = repository.allSavingGoals.first()
+        val bills = repository.allRecurringBills.first()
+
+        val root = JSONObject()
+        root.put("app", BACKUP_APP_ID)
+        root.put("backupVersion", BACKUP_VERSION)
+        root.put("exportedAt", System.currentTimeMillis())
+        root.put("transactions", JSONArray().also { arr ->
+            txs.forEach { tx ->
+                arr.put(JSONObject().apply {
+                    put("id", tx.id)
+                    put("title", tx.title)
+                    put("amount", tx.amount)
+                    put("type", tx.type)
+                    put("category", tx.category)
+                    put("timestamp", tx.timestamp)
+                    put("bankSource", tx.bankSource ?: JSONObject.NULL)
+                })
+            }
+        })
+        root.put("budgets", JSONArray().also { arr ->
+            budgets.forEach { b ->
+                arr.put(JSONObject().apply {
+                    put("category", b.category)
+                    put("limitAmount", b.limitAmount)
+                    put("alertThresholdPercent", b.alertThresholdPercent)
+                })
+            }
+        })
+        root.put("savingGoals", JSONArray().also { arr ->
+            goals.forEach { g ->
+                arr.put(JSONObject().apply {
+                    put("id", g.id)
+                    put("title", g.title)
+                    put("targetAmount", g.targetAmount)
+                    put("currentAmount", g.currentAmount)
+                    put("targetDate", g.targetDate)
+                    put("category", g.category)
+                })
+            }
+        })
+        root.put("recurringBills", JSONArray().also { arr ->
+            bills.forEach { r ->
+                arr.put(JSONObject().apply {
+                    put("id", r.id)
+                    put("title", r.title)
+                    put("amount", r.amount)
+                    put("category", r.category)
+                    put("billingCycle", r.billingCycle)
+                    put("dueDate", r.dueDate)
+                    put("lastClaimedTimestamp", r.lastClaimedTimestamp)
+                })
+            }
+        })
+        return root.toString(2)
+    }
+
+    private class ParsedBackup(
+        val transactions: List<Transaction>,
+        val budgets: List<Budget>,
+        val goals: List<SavingGoal>,
+        val bills: List<RecurringBill>
+    )
+
+    private fun readBackupText(uri: Uri): String {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("Berkas cadangan tidak bisa dibuka.")
+        input.use { stream ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_BACKUP_BYTES) throw IllegalArgumentException("Berkas terlalu besar untuk sebuah cadangan Uangku.")
+                out.write(buffer, 0, read)
+            }
+            return out.toString("UTF-8")
+        }
+    }
+
+    private fun parseBackup(text: String): ParsedBackup {
+        try {
+            val root = JSONObject(text)
+            if (root.optString("app") != BACKUP_APP_ID) {
+                throw IllegalArgumentException("Berkas ini bukan cadangan Uangku.")
+            }
+            if (root.optInt("backupVersion", 0) !in 1..BACKUP_VERSION) {
+                throw IllegalArgumentException("Versi cadangan ini tidak dikenali oleh aplikasi.")
+            }
+
+            val txs = root.getJSONArray("transactions").mapObjects { o ->
+                val type = o.getString("type")
+                val amount = o.getDouble("amount")
+                if (type != "INCOME" && type != "EXPENSE") throw IllegalArgumentException("Ada transaksi dengan tipe tidak valid.")
+                if (!amount.isFinite()) throw IllegalArgumentException("Ada transaksi dengan nominal tidak valid.")
+                Transaction(
+                    id = o.getInt("id"),
+                    title = o.getString("title"),
+                    amount = amount,
+                    type = type,
+                    category = o.getString("category"),
+                    timestamp = o.getLong("timestamp"),
+                    bankSource = if (o.isNull("bankSource")) null else o.getString("bankSource")
+                )
+            }
+            val budgets = root.getJSONArray("budgets").mapObjects { o ->
+                Budget(
+                    category = o.getString("category"),
+                    limitAmount = o.getDouble("limitAmount"),
+                    alertThresholdPercent = o.getInt("alertThresholdPercent")
+                )
+            }
+            val goals = root.getJSONArray("savingGoals").mapObjects { o ->
+                SavingGoal(
+                    id = o.getInt("id"),
+                    title = o.getString("title"),
+                    targetAmount = o.getDouble("targetAmount"),
+                    currentAmount = o.getDouble("currentAmount"),
+                    targetDate = o.getString("targetDate"),
+                    category = o.getString("category")
+                )
+            }
+            val bills = root.getJSONArray("recurringBills").mapObjects { o ->
+                RecurringBill(
+                    id = o.getInt("id"),
+                    title = o.getString("title"),
+                    amount = o.getDouble("amount"),
+                    category = o.getString("category"),
+                    billingCycle = o.getString("billingCycle"),
+                    dueDate = o.getString("dueDate"),
+                    lastClaimedTimestamp = o.getLong("lastClaimedTimestamp")
+                )
+            }
+            return ParsedBackup(txs, budgets, goals, bills)
+        } catch (e: JSONException) {
+            throw IllegalArgumentException("Berkas cadangan rusak atau tidak lengkap.")
+        }
+    }
+
+    private fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T): List<T> =
+        List(length()) { index -> transform(getJSONObject(index)) }
 
     fun generateCSVExport(context: Context): String {
         val format = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
@@ -1413,9 +1521,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             "• Kesehatan tabungan: ${String.format(Locale.US, "%.1f%%", savingsRate)} dari pemasukan berhasil dialokasikan untuk tabungan mandiri."
         }
         val securityNote = if (isEn) {
-            "• Zero cloud telemetry: All data processing is strictly executed on device local encrypted storage."
+            "• No cloud telemetry: all data processing runs on this device and nothing is uploaded by the app."
         } else {
-            "• Privasi penuh: Seluruh komputasi transaksi dijalankan 100% lokal terenkripsi di perangkat Anda."
+            "• Tanpa telemetri cloud: seluruh pengolahan data berjalan di perangkat ini dan aplikasi tidak mengunggah apa pun."
         }
 
         canvas.drawText(cashflowNote, 55f, execCardY + 38f, subTitlePaint)
@@ -1787,7 +1895,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             drawDocumentHeader(
                 canvas = canvas,
                 title = if (isEn) "DATA SECURITY & VERIFICATION" else "KEAMANAN & VERIFIKASI DATA",
-                subtitle = if (isEn) "Local integrity and encryption protocol" else "Protokol enkripsi dan integritas penyimpanan lokal",
+                subtitle = if (isEn) "Local storage and data integrity" else "Penyimpanan lokal dan integritas data",
                 badgeText = null,
                 colorPrimary = colorPrimary,
                 colorDark = colorDark,
@@ -1823,8 +1931,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             55f, y + 30f, disclaimerTextPaint
         )
         canvas.drawText(
-            if (isEn) "are stored securely on encrypted local device memory and are never uploaded to any cloud."
-            else "disimpan di penyimpanan lokal perangkat yang terenkripsi dan tidak pernah diunggah ke cloud.",
+            if (isEn) "are stored only on this device. The app does not upload them anywhere."
+            else "disimpan hanya di perangkat ini. Aplikasi tidak mengunggahnya ke mana pun.",
             55f, y + 40f, disclaimerTextPaint
         )
 
@@ -1863,6 +1971,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     // --- Private Initializer & Seeds ---
     private suspend fun seedInitialDataIfNeeded() {
+        // Versi lama punya simulasi "hubungkan bank" yang menyuntik saldo dan transaksi palsu.
+        // Bersihkan sekali supaya saldo dan laporan hanya berisi catatan asli.
+        if (!prefs.getBoolean("sandbox_bank_data_purged", false)) {
+            repository.purgeSandboxBankData()
+            prefs.edit().putBoolean("sandbox_bank_data_purged", true).apply()
+        }
+
         // Clear previous dummy seed data if present so users have a clean slate starting from 0
         val list = repository.allTransactions.first()
         if (list.any { it.title == "Gaji Pekerjaan Utama" }) {
@@ -1954,7 +2069,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 id = "badge_first_checkin",
                 name = "Prajurit Hemat",
                 description = "Selesaikan check-in pertama di tantangan apa saja untuk memulai.",
-                icon = "🛡️",
+                icon = "shield",
                 isUnlocked = totalCheckIns >= 1,
                 unlockProgressText = "Selesai $totalCheckIns/1"
             ),
@@ -1962,7 +2077,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 id = "badge_friday",
                 name = "Penakluk Jumat",
                 description = "Selesaikan penuh tantangan menabung Jumat Berkah.",
-                icon = "🎯",
+                icon = "target",
                 isUnlocked = prefs.getInt("challenge_progress_jumat_berkah", 0) >= 10,
                 unlockProgressText = "Progress " + prefs.getInt("challenge_progress_jumat_berkah", 0) + "/10"
             ),
@@ -1970,7 +2085,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 id = "badge_saving_guru",
                 name = "Guru Menabung",
                 description = "Selesaikan minimal 1 tantangan menabung secara penuh.",
-                icon = "🏆",
+                icon = "trophy",
                 isUnlocked = challenges.any { it.status == "COMPLETED" },
                 unlockProgressText = if (challenges.any { it.status == "COMPLETED" }) "Selesai!" else "Belum ada tantangan selesai"
             ),
@@ -1978,7 +2093,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 id = "badge_financial_sultan",
                 name = "Sultan Sadar Finansial",
                 description = "Miliki akumulasi tabungan tantangan interaktif di atas Rp100.000.",
-                icon = "👑",
+                icon = "crown",
                 isUnlocked = totalChallengeSavings >= 100000.0,
                 unlockProgressText = "Tersimpan Rp" + String.format(Locale("id", "ID"), "%,.0f", totalChallengeSavings).replace(",", ".") + "/100.000"
             ),
@@ -1986,7 +2101,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 id = "badge_consistency",
                 name = "Konsistensi Emas",
                 description = "Selesaikan total 5 kali check-in pada tantangan menabung apa saja.",
-                icon = "🌟",
+                icon = "star",
                 isUnlocked = totalCheckIns >= 5,
                 unlockProgressText = "Selesai $totalCheckIns/5"
             )

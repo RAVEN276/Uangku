@@ -175,10 +175,11 @@ object AppStrings {
     else 
         "Gunakan sensor sidik jari perangkat untuk akses cepat dan aman."
     fun changePinTitleSettings(lang: String): String = if (isEn(lang)) "Change Security PIN" else "Ubah PIN Keamanan"
-    fun changePinSubtitleSettings(lang: String, pin: String): String = if (isEn(lang)) 
-        "Update your 4-digit PIN code. Current PIN: $pin" 
+    fun changePinSubtitleSettings(lang: String): String = if (isEn(lang)) 
+        "Set a new 4-digit PIN." 
     else 
-        "Perbarui 4 digit kode PIN Anda. PIN saat ini: $pin"
+        "Atur PIN 4 digit yang baru."
+    fun pinSaved(lang: String): String = if (isEn(lang)) "PIN saved." else "PIN tersimpan."
     fun changeAppPinTitle(lang: String): String = if (isEn(lang)) "Change Security PIN" else "Ganti PIN Keamanan"
     fun newPinPrompt(lang: String): String = if (isEn(lang)) "New 4-Digit PIN" else "PIN Baru (4 Digit Angka)"
     fun savePin(lang: String): String = if (isEn(lang)) "Save PIN" else "Simpan PIN"
@@ -221,14 +222,24 @@ object AppStrings {
     fun backupSection(lang: String): String = if (isEn(lang)) "Backup & Data Export" else "Cadangkan & Ekspor Data"
     fun jsonBackup(lang: String): String = if (isEn(lang)) "Backup Database (JSON)" else "Cadangkan Data (JSON)"
     fun jsonBackupSubtitle(lang: String): String = if (isEn(lang)) 
-        "Save all transactions and budgets into a single backup file." 
+        "Save transactions, budgets, savings goals, and recurring bills to one file in Downloads." 
     else 
-        "Simpan seluruh transaksi dan anggaran ke satu file cadangan."
+        "Simpan transaksi, anggaran, target menabung, dan tagihan rutin ke satu file di folder Download."
     fun importBackup(lang: String): String = if (isEn(lang)) "Restore from Backup" else "Pulihkan Data Cadangan"
     fun importBackupSubtitle(lang: String): String = if (isEn(lang)) 
-        "Import previous transactions and settings from a JSON file." 
+        "Replace current records with a backup file. PIN and preferences are not included." 
     else 
-        "Kembalikan catatan transaksi dan pengaturan dari file JSON."
+        "Ganti catatan saat ini dengan berkas cadangan. PIN dan pengaturan tidak ikut."
+    fun backupSaved(lang: String, path: String): String = if (isEn(lang)) "Backup saved to $path" else "Cadangan disimpan di $path"
+    fun backupFailed(lang: String): String = if (isEn(lang)) "Could not save the backup file." else "Cadangan gagal disimpan."
+    fun restoreConfirmTitle(lang: String): String = if (isEn(lang)) "Replace current data?" else "Ganti data yang sekarang?"
+    fun restoreConfirmBody(lang: String): String = if (isEn(lang))
+        "All transactions, budgets, savings goals, and recurring bills on this device will be replaced by the backup file. This cannot be undone."
+    else
+        "Semua transaksi, anggaran, target menabung, dan tagihan rutin di perangkat ini akan diganti isi berkas cadangan. Tindakan ini tidak bisa dibatalkan."
+    fun restoreConfirmAction(lang: String): String = if (isEn(lang)) "Replace" else "Ganti"
+    fun restoreDone(lang: String, count: Int): String = if (isEn(lang)) "Restored $count transactions." else "Berhasil memulihkan $count transaksi."
+    fun restoreFailed(lang: String): String = if (isEn(lang)) "Could not restore the backup." else "Cadangan gagal dipulihkan."
     fun resetData(lang: String): String = if (isEn(lang)) "Reset All Financial Records" else "Reset Seluruh Data Keuangan"
     fun resetDataSubtitle(lang: String): String = if (isEn(lang)) 
         "Permanently delete all transactions, budgets, and goals." 
@@ -241,9 +252,9 @@ object AppStrings {
     else 
         "Manajemen Keuangan Pribadi"
     fun encryptedDb(lang: String): String = if (isEn(lang)) 
-        "Encrypted Local Storage" 
+        "On-Device Storage Only" 
     else 
-        "Penyimpanan Lokal Terenkripsi"
+        "Disimpan Hanya di Perangkat"
     fun updateSafeNote(lang: String): String = if (isEn(lang)) 
         "App updates preserve your existing records safely using local Room migrations." 
     else 
@@ -414,6 +425,10 @@ object AppStrings {
         "Enter your 4-digit PIN to access your finances" 
     else 
         "Masukkan PIN 4 digit untuk membuka akun keuangan Anda"
+    fun authPinLocked(lang: String, seconds: Int): String = if (isEn(lang))
+        "Too many wrong PINs. Try again in $seconds s."
+    else
+        "Terlalu banyak PIN salah. Coba lagi dalam $seconds detik."
     fun authPinIncorrect(lang: String): String = if (isEn(lang)) "Incorrect PIN. Please try again." else "PIN salah. Silakan coba lagi."
     fun authEnterPinPrompt(lang: String): String = if (isEn(lang)) "Enter your 4-digit PIN" else "Masukkan PIN 4 digit Anda"
     fun authVerifying(lang: String): String = if (isEn(lang)) "Verifying..." else "Memverifikasi..."

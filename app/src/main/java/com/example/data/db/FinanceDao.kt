@@ -35,6 +35,10 @@ interface FinanceDao {
     @Query("DELETE FROM transactions")
     suspend fun clearAllTransactions()
 
+    // Transaksi contoh dari simulasi "koneksi bank" versi lama. Fitur itu sudah dibuang.
+    @Query("DELETE FROM transactions WHERE bankSource LIKE '% Sandbox'")
+    suspend fun deleteSandboxTransactions()
+
     // --- Budgets ---
     @Query("SELECT * FROM budgets")
     fun getAllBudgets(): Flow<List<Budget>>

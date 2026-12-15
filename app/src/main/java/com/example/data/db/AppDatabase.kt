@@ -15,7 +15,7 @@ import com.example.data.model.RecurringBill
 @Database(
     entities = [Transaction::class, Budget::class, BankConnection::class, SavingGoal::class, RecurringBill::class],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
 

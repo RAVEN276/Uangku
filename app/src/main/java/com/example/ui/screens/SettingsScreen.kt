@@ -2,6 +2,15 @@ package com.example.ui.screens
 
 import android.widget.Toast
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +111,6 @@ fun SettingsScreen(
     val biometricsEnabled by viewModel.biometricsEnabled.collectAsStateWithLifecycle()
     val themeDark by viewModel.themeDark.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
-    val currentPin by viewModel.userPin.collectAsStateWithLifecycle()
     val currentName by viewModel.userName.collectAsStateWithLifecycle()
     val isPinEnabled by viewModel.isPinEnabled.collectAsStateWithLifecycle()
     val bankNotificationEnabled by viewModel.bankNotificationEnabled.collectAsStateWithLifecycle()
@@ -112,7 +120,12 @@ fun SettingsScreen(
     val dynamicColorEnabled by viewModel.dynamicColor.collectAsStateWithLifecycle()
 
     var showPinDialog by remember { mutableStateOf(false) }
-    var pinInputValue by remember { mutableStateOf(currentPin) }
+    var pinInputValue by remember { mutableStateOf("") }
+
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) pendingRestoreUri = uri
+    }
 
     var showNameDialog by remember { mutableStateOf(false) }
     var nameInputValue by remember { mutableStateOf(currentName) }
@@ -306,6 +319,65 @@ fun SettingsScreen(
                 }
             }
 
+            // --- BACKUP & RESTORE (JSON) ---
+            Text(
+                text = AppStrings.backupSection(appLanguage),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = uangkuColors.cardSurface),
+                shape = RoundedCornerShape(32.dp),
+                border = BorderStroke(1.dp, uangkuColors.cardBorder)
+            ) {
+                Column(modifier = Modifier.padding(4.dp)) {
+                    SecuritySettingRow(
+                        title = AppStrings.jsonBackup(appLanguage),
+                        subtitle = AppStrings.jsonBackupSubtitle(appLanguage),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Backup,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            viewModel.exportBackupJson(context) { path ->
+                                val message = if (path != null) {
+                                    AppStrings.backupSaved(appLanguage, path)
+                                } else {
+                                    AppStrings.backupFailed(appLanguage)
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        trailing = {
+                            Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null)
+                        }
+                    )
+
+                    SecuritySettingRow(
+                        title = AppStrings.importBackup(appLanguage),
+                        subtitle = AppStrings.importBackupSubtitle(appLanguage),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Restore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = { restoreLauncher.launch(arrayOf("*/*")) },
+                        trailing = {
+                            Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null)
+                        }
+                    )
+                }
+            }
+
             // --- ACCOUNT SECURITY & BIOMETRIC SECTION ---
             Text(
                 text = AppStrings.securityTitle(appLanguage),
@@ -336,7 +408,15 @@ fun SettingsScreen(
                         trailing = {
                             Switch(
                                 checked = isPinEnabled,
-                                onCheckedChange = { viewModel.togglePinEnabled(it) },
+                                onCheckedChange = { turnOn ->
+                                    if (turnOn) {
+                                        // PIN tidak disimpan saat dimatikan, jadi menyalakan lagi selalu minta PIN baru.
+                                        pinInputValue = ""
+                                        showPinDialog = true
+                                    } else {
+                                        viewModel.togglePinEnabled(false)
+                                    }
+                                },
                                 modifier = Modifier.testTag("pin_lock_enabled_switch")
                             )
                         }
@@ -368,7 +448,7 @@ fun SettingsScreen(
                     if (isPinEnabled) {
                         SecuritySettingRow(
                             title = AppStrings.changePinTitleSettings(appLanguage),
-                            subtitle = AppStrings.changePinSubtitleSettings(appLanguage, currentPin),
+                            subtitle = AppStrings.changePinSubtitleSettings(appLanguage),
                             icon = {
                                 Icon(
                                     imageVector = Icons.Default.Lock,
@@ -377,7 +457,7 @@ fun SettingsScreen(
                                 )
                             },
                             onClick = {
-                                pinInputValue = currentPin
+                                pinInputValue = ""
                                 showPinDialog = true
                             },
                             trailing = {
@@ -899,6 +979,36 @@ fun SettingsScreen(
         }
     }
 
+    // Restore confirmation: restoring replaces everything currently stored
+    pendingRestoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreUri = null },
+            title = { Text(AppStrings.restoreConfirmTitle(appLanguage), fontWeight = FontWeight.Bold) },
+            text = { Text(AppStrings.restoreConfirmBody(appLanguage)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestoreUri = null
+                        viewModel.importBackupJson(uri) { result ->
+                            val message = result.fold(
+                                onSuccess = { count -> AppStrings.restoreDone(appLanguage, count) },
+                                onFailure = { error -> error.message ?: AppStrings.restoreFailed(appLanguage) }
+                            )
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                ) {
+                    Text(AppStrings.restoreConfirmAction(appLanguage), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreUri = null }) {
+                    Text(AppStrings.cancel(appLanguage))
+                }
+            }
+        )
+    }
+
     // Name Change configuration dialog
     if (showNameDialog) {
         Dialog(onDismissRequest = { showNameDialog = false }) {
@@ -965,9 +1075,11 @@ fun SettingsScreen(
 
                     OutlinedTextField(
                         value = pinInputValue,
-                        onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pinInputValue = it },
+                        onValueChange = { if (it.length <= 4 && it.all { c -> c in '0'..'9' }) pinInputValue = it },
                         label = { Text(AppStrings.newPinPrompt(appLanguage)) },
                         singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -984,10 +1096,10 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
                             onClick = {
-                                if (pinInputValue.length == 4) {
-                                    viewModel.setPin(pinInputValue)
+                                if (viewModel.setPin(pinInputValue)) {
                                     showPinDialog = false
-                                    Toast.makeText(context, "PIN Keamanan berhasil diubah ke: $pinInputValue", Toast.LENGTH_SHORT).show()
+                                    pinInputValue = ""
+                                    Toast.makeText(context, AppStrings.pinSaved(appLanguage), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             enabled = pinInputValue.length == 4

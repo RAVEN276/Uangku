@@ -28,6 +28,12 @@ class FinanceRepository(private val financeDao: FinanceDao) {
         financeDao.clearAllTransactions()
     }
 
+    /** Hapus data simulasi bank lama: transaksi bertanda "... Sandbox" dan semua koneksi bank. */
+    suspend fun purgeSandboxBankData() {
+        financeDao.deleteSandboxTransactions()
+        financeDao.clearBankConnections()
+    }
+
     suspend fun getBudgetByCategory(category: String): Budget? {
         return financeDao.getBudgetByCategory(category)
     }

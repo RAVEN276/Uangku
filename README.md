@@ -61,7 +61,7 @@ With Uangku, you can:
 
 ### 7. Multi-Page PDF Statements, CSV, and JSON Backup
 - Generates formatted multi-page PDF reports containing portfolio balances, savings rate, cashflow trend bar charts, category donut charts, and a paginated transaction ledger.
-- Supports full JSON backup export/import and Excel-ready CSV export.
+- Supports JSON backup export (transactions, budgets, savings goals, recurring bills) and restore from a backup file, plus Excel-ready CSV export. Restoring replaces current records after a confirmation prompt; the PIN and preferences are not part of the backup.
 
 ### 8. On-Device ML Financial Intelligence
 - Uses Holt's Double Exponential Smoothing to project 7-day spending trajectories from weighted historical patterns.
@@ -69,6 +69,7 @@ With Uangku, you can:
 
 ### 9. PIN and Biometric Lock
 - Protects app access with a 4-digit PIN and AndroidX Biometric hardware authentication.
+- The PIN is stored as a salted PBKDF2 hash, never as plain text. Five wrong attempts trigger a lockout that grows from 30 seconds up to 15 minutes.
 
 ---
 
@@ -88,7 +89,7 @@ With Uangku, you can:
 | Architecture | MVVM + Repository Pattern + `StateFlow` |
 | Local Storage | Room 2.7.0 (with KSP) & SharedPreferences |
 | Vision & ML | Google ML Kit Text Recognition (`16.0.1`) & On-Device Holt's Smoother |
-| Security | AndroidX Biometric (`1.1.0`) & Local PIN Storage |
+| Security | AndroidX Biometric (`1.1.0`) & salted PBKDF2 PIN hash with attempt lockout |
 | Testing | JUnit, Kotlin Coroutines Test, Robolectric (`4.16.1`), Roborazzi (`1.59.0`) |
 | Android SDK | Compile SDK 36.1 / Target SDK 36 / Minimum SDK 24 (Android 7.0+) |
 
@@ -115,6 +116,19 @@ gradle :app:assembleDebug
 ---
 
 ## Changelog
+
+### Unreleased
+
+**Fixes**
+- Added JSON backup export and restore in Settings (the screen strings existed but the feature did not). Restore validates the whole file first and replaces data in a single database transaction, so a broken file changes nothing.
+- Removed the simulated "connect bank" flow that injected fake balances and sample transactions into the real balance. A one-time cleanup deletes leftover `... Sandbox` transactions and bank connection rows from earlier installs.
+- PIN is now stored as a salted PBKDF2 hash instead of plain text, the `1234` fallback is gone, and the PIN is no longer shown in Settings or toasts. Existing plain-text PINs migrate on first launch. Where the lock was on but no PIN had ever been chosen, the lock is switched off so nobody is locked out; set a new PIN in Settings.
+- Added a growing lockout after repeated wrong PINs. Removed the unused `triggerBiometricUnlock` stub that unlocked the app after a fixed delay without any check.
+- Removed the `INTERNET` permission from the merged manifest. The app has no network code and OCR uses the bundled ML Kit model.
+- Turning the PIN lock on in Settings now asks for a PIN first.
+- Corrected text that called local storage "encrypted"; the database is app-private but not encrypted.
+- Badge icons use Material icons instead of emoji.
+- `versionName` and `versionCode` now match the README (2.2.5 / 225). Room now exports its schema to `app/schemas`.
 
 ### v2.2.5 (November 2026)
 
