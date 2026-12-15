@@ -19,6 +19,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.example.ui.design.ProvideLedger
 
 @Immutable
 data class UangkuSemanticColors(
@@ -296,12 +297,14 @@ fun MyApplicationTheme(
             typography = Typography,
             shapes = Shapes
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = animatedColorScheme.background,
-                contentColor = animatedColorScheme.onBackground,
-                content = content
-            )
+            ProvideLedger(darkTheme = darkTheme) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = animatedColorScheme.background,
+                    contentColor = animatedColorScheme.onBackground,
+                    content = content
+                )
+            }
         }
     }
 }
