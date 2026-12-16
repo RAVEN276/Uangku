@@ -140,11 +140,22 @@ class LedgerComponentsTest {
                 }
             }
         }
-        LedgerDestination.entries.forEach { d ->
+        LedgerDestination.entries.filter { it.inBar }.forEach { d ->
             rule.onNodeWithTag("nav_tab_${d.route}").performClick()
             rule.waitForIdle()
             assertEquals(d, selected)
         }
+    }
+
+    @Test
+    fun settingsIsNotATabButHasADestination() {
+        rule.setContent {
+            MyApplicationTheme(darkTheme = false) {
+                LedgerScaffold(current = LedgerDestination.SETTINGS, onSelect = {}, language = "id") { Text("isi") }
+            }
+        }
+        rule.onNodeWithTag("nav_tab_settings").assertDoesNotExist()
+        rule.onNodeWithTag("nav_tab_dashboard").assertExists()
     }
 
     private fun navShot(name: String, qualifiers: String, dark: Boolean) {

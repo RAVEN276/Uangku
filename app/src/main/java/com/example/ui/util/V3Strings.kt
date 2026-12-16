@@ -14,8 +14,7 @@ object V3Strings {
     fun navBook(lang: String) = if (en(lang)) "Ledger" else "Buku"
     fun navPlan(lang: String) = if (en(lang)) "Plans" else "Rencana"
     fun navWallet(lang: String) = if (en(lang)) "Accounts" else "Dompet"
-    // "Setelan" muat di lima tujuan pada 360dp; judul layarnya tetap "Pengaturan".
-    fun navSettings(lang: String) = if (en(lang)) "Settings" else "Setelan"
+    fun navSettings(lang: String) = if (en(lang)) "Settings" else "Pengaturan"
 
     // Dompet
     fun walletTitle(lang: String) = if (en(lang)) "Accounts" else "Dompet"
@@ -54,4 +53,54 @@ object V3Strings {
 
     // Pembacaan layar untuk jenis nominal
     fun spokenBalance(lang: String) = if (en(lang)) "Balance" else "Saldo"
+
+    // Beranda
+    fun homeToday(lang: String) = if (en(lang)) "Today" else "Hari ini"
+    fun incomeShort(lang: String) = if (en(lang)) "In" else "Masuk"
+    fun expenseShort(lang: String) = if (en(lang)) "Out" else "Keluar"
+    fun homeRecent(lang: String) = if (en(lang)) "Latest entries" else "Catatan terbaru"
+    fun homeOpenBook(lang: String) = if (en(lang)) "Open all in Ledger" else "Buka semua di Buku"
+    fun homeEmpty(lang: String) =
+        if (en(lang)) "No entries yet. Record your first expense, or turn on notification reading in Settings."
+        else "Belum ada catatan. Catat pengeluaran pertama Anda, atau aktifkan pembacaan notifikasi di Pengaturan."
+    fun homeOpenSettings(lang: String) = if (en(lang)) "Open settings" else "Buka pengaturan"
+    fun settingsLabel(lang: String) = if (en(lang)) "Settings" else "Pengaturan"
+
+    fun spokenKind(lang: String, kind: com.example.domain.AmountKind) = when (kind) {
+        com.example.domain.AmountKind.INCOME -> if (en(lang)) "Income" else "Pemasukan"
+        com.example.domain.AmountKind.EXPENSE -> if (en(lang)) "Expense" else "Pengeluaran"
+        com.example.domain.AmountKind.TRANSFER -> if (en(lang)) "Transfer" else "Transfer"
+        com.example.domain.AmountKind.BALANCE -> spokenBalance(lang)
+    }
+
+    fun transferTitle(lang: String, from: String, to: String) = if (en(lang)) "$from to $to" else "$from ke $to"
+    fun automatic(lang: String) = if (en(lang)) "Automatic" else "Otomatis"
+    fun feeNote(lang: String, amount: String) = if (en(lang)) "fee $amount" else "biaya $amount"
+
+    // Lembar Catat
+    fun recordTitle(lang: String) = if (en(lang)) "Record" else "Catat"
+    fun kindLabel(lang: String, kind: com.example.domain.RecordKind) = when (kind) {
+        com.example.domain.RecordKind.EXPENSE -> if (en(lang)) "Out" else "Keluar"
+        com.example.domain.RecordKind.INCOME -> if (en(lang)) "In" else "Masuk"
+        com.example.domain.RecordKind.TRANSFER -> if (en(lang)) "Move" else "Pindah"
+    }
+    fun fieldAmount(lang: String) = if (en(lang)) "Amount" else "Nominal"
+    fun fieldAccount(lang: String) = if (en(lang)) "Account" else "Rekening"
+    fun fieldFrom(lang: String) = if (en(lang)) "From account" else "Dari rekening"
+    fun fieldTo(lang: String) = if (en(lang)) "To account" else "Ke rekening"
+    fun fieldCategory(lang: String) = if (en(lang)) "Category" else "Kategori"
+    fun fieldTitleOptional(lang: String) = if (en(lang)) "Title (optional)" else "Judul (opsional)"
+    fun fieldNoteOptional(lang: String) = if (en(lang)) "Note (optional)" else "Catatan (opsional)"
+    fun titleHint(lang: String) =
+        if (en(lang)) "Left empty, the category name is used." else "Jika kosong, nama kategori dipakai."
+    fun fieldFee(lang: String) = if (en(lang)) "Fee (optional)" else "Biaya (opsional)"
+    fun recordSave(lang: String) = if (en(lang)) "Record" else "Catat"
+    fun problemText(lang: String, p: com.example.domain.RecordProblem) = when (p) {
+        com.example.domain.RecordProblem.AMOUNT_MISSING ->
+            if (en(lang)) "Enter an amount above zero." else "Isi nominal lebih dari nol."
+        com.example.domain.RecordProblem.NEED_TWO_ACCOUNTS ->
+            if (en(lang)) "Moving money needs two accounts. Add one in Accounts." else "Pemindahan butuh dua rekening. Tambahkan rekening di Dompet."
+        com.example.domain.RecordProblem.SAME_ACCOUNT ->
+            if (en(lang)) "Choose two different accounts." else "Pilih dua rekening yang berbeda."
+    }
 }

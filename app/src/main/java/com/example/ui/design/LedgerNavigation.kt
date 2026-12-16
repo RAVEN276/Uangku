@@ -38,14 +38,14 @@ import com.example.ui.util.V3Strings
 
 /**
  * Tujuan utama aplikasi. Urutan mengikuti pekerjaan sehari-hari: lihat, periksa, rencanakan, kelola uang.
- * Pengaturan sementara menjadi tujuan kelima; setelah Beranda dibangun ulang ia pindah ke ikon di kepala Beranda.
+ * Pengaturan bukan tab: dibuka dari ikon di kepala Beranda, jadi tidak ada tab yang terpilih saat Pengaturan terbuka.
  */
-enum class LedgerDestination(val route: String, val icon: ImageVector) {
+enum class LedgerDestination(val route: String, val icon: ImageVector, val inBar: Boolean = true) {
     HOME("dashboard", Icons.Filled.Home),
     BOOK("transactions", Icons.AutoMirrored.Filled.MenuBook),
     PLAN("budgets", Icons.Filled.Event),
     WALLET("wallet", Icons.Filled.AccountBalanceWallet),
-    SETTINGS("settings", Icons.Filled.Settings);
+    SETTINGS("settings", Icons.Filled.Settings, inBar = false);
 
     fun label(lang: String): String = when (this) {
         HOME -> V3Strings.navHome(lang)
@@ -107,7 +107,7 @@ fun LedgerScaffold(
                         .fillMaxHeight()
                         .testTag("floating_navigation_bar"),
                 ) {
-                    LedgerDestination.entries.forEach { destination ->
+                    LedgerDestination.entries.filter { it.inBar }.forEach { destination ->
                         val selected = destination == current
                         NavigationRailItem(
                             selected = selected,
@@ -137,7 +137,7 @@ fun LedgerScaffold(
                     containerColor = colors.card,
                     modifier = Modifier.testTag("floating_navigation_bar"),
                 ) {
-                    LedgerDestination.entries.forEach { destination ->
+                    LedgerDestination.entries.filter { it.inBar }.forEach { destination ->
                         val selected = destination == current
                         NavigationBarItem(
                             selected = selected,
