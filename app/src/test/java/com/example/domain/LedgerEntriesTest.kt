@@ -74,4 +74,60 @@ class LedgerEntriesTest {
         assertEquals("14:05", LedgerEntries.whenLabel(now, now, zone))
         assertEquals("9 Mar 23:59", LedgerEntries.whenLabel(start - 60_000, now, zone))
     }
+
+    private fun sample(): List<LedgerEntry> = LedgerEntries.build(
+        listOf(
+            Transaction(id = 1, title = "Nasi uduk", amount = 25_000.0, type = "EXPENSE", category = "Makanan", timestamp = now, accountId = 1),
+            Transaction(id = 2, title = "Gaji", amount = 4_000_000.0, type = "INCOME", category = "Gaji", timestamp = now - 1_000, accountId = 2),
+            Transaction(id = 3, title = "Kopi", amount = 18_000.0, type = "EXPENSE", category = "Makanan", timestamp = now - 86_400_000L, accountId = 2),
+        ),
+        listOf(Transfer(id = 1, fromAccountId = 2, toAccountId = 1, amount = 100_000.0, fee = 2_500.0, timestamp = now - 2_000, note = "Isi dompet")),
+        accounts,
+    )
+
+    @Test fun inactiveFilterReturnsEverything() {
+        assertEquals(4, LedgerEntries.filter(sample(), BookFilter()).size)
+        assertTrue(!BookFilter().isActive && BookFilter(query = "  ").let { !it.isActive })
+    }
+
+    @Test fun accountFilterMatchesSenderAndReceiverOfTransfers() {
+        val keys = LedgerEntries.filter(sample(), BookFilter(accountId = 1)).map { it.key }.toSet()
+        assertEquals(setOf("tx-1", "tf-1"), keys)
+    }
+
+    @Test fun kindAndCategoryFilters() {
+        assertEquals(listOf("tf-1"), LedgerEntries.filter(sample(), BookFilter(kind = AmountKind.TRANSFER)).map { it.key })
+        assertEquals(setOf("tx-1", "tx-3"), LedgerEntries.filter(sample(), BookFilter(category = "Makanan")).map { it.key }.toSet())
+    }
+
+    @Test fun searchIsCaseInsensitiveAndCoversTitleAccountAndNote() {
+        assertEquals(listOf("tx-1"), LedgerEntries.filter(sample(), BookFilter(query = "NASI")).map { it.key })
+        assertEquals(listOf("tf-1"), LedgerEntries.filter(sample(), BookFilter(query = "isi dompet")).map { it.key })
+        assertEquals(0, LedgerEntries.filter(sample(), BookFilter(query = "tidak ada")).size)
+    }
+
+    @Test fun filtersCombineWithAnd() {
+        val f = BookFilter(accountId = 2, category = "Makanan")
+        assertEquals(listOf("tx-3"), LedgerEntries.filter(sample(), f).map { it.key })
+    }
+
+    @Test fun groupsByDayWithTotalsThatSkipTransfers() {
+        val groups = LedgerEntries.groupByDay(sample(), zone)
+        assertEquals(2, groups.size)
+        val today = groups[0]
+        assertEquals(3, today.entries.size)
+        assertEquals(4_000_000.0, today.income, 0.0)
+        assertEquals(25_000.0, today.expense, 0.0)
+        assertEquals(3_975_000.0, today.net, 0.0)
+        assertEquals(-18_000.0, groups[1].net, 0.0)
+    }
+
+    @Test fun dayLabelsAreRelativeThenWeekdayAndDate() {
+        val (today, _) = LedgerEntries.dayRange(now, zone)
+        val yesterday = LedgerEntries.dayRange(today - 1, zone).first
+        assertEquals("Hari ini", LedgerEntries.dayLabel(today, now, false, zone))
+        assertEquals("Yesterday", LedgerEntries.dayLabel(yesterday, now, true, zone))
+        val older = LedgerEntries.dayRange(today - 5 * 86_400_000L, zone).first
+        assertEquals("Kamis, 5 Mar 2026", LedgerEntries.dayLabel(older, now, false, zone))
+    }
 }

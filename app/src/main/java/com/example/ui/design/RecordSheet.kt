@@ -25,6 +25,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,18 +57,21 @@ fun RecordSheet(
     onDismiss: () -> Unit,
     onSave: (RecordDraft) -> Unit,
     initialKind: RecordKind = RecordKind.EXPENSE,
+    /** Bila diisi, lembar berubah jadi mode ubah: jenis terkunci pada keluarga jenisnya, dan tombol Simpan dipakai. */
+    editing: RecordDraft? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val colors = Ledger.colors
     val usable = accounts.filter { !it.isArchived }
     val firstId = usable.firstOrNull()?.id ?: com.example.data.model.DEFAULT_ACCOUNT_ID
 
-    var kind by remember { mutableStateOf(initialKind) }
-    var amountText by remember { mutableStateOf("") }
-    var fromId by remember { mutableStateOf(firstId) }
-    var toId by remember { mutableStateOf<Int?>(null) }
-    var category by remember { mutableStateOf(RecordCategories.defaultFor(initialKind)) }
-    var title by remember { mutableStateOf("") }
-    var feeText by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(editing?.kind ?: initialKind) }
+    var amountText by remember { mutableStateOf(editing?.amount?.toLong()?.toString() ?: "") }
+    var fromId by remember { mutableStateOf(editing?.fromAccountId ?: firstId) }
+    var toId by remember { mutableStateOf(editing?.toAccountId) }
+    var category by remember { mutableStateOf(editing?.category ?: RecordCategories.defaultFor(initialKind)) }
+    var title by remember { mutableStateOf(editing?.title ?: "") }
+    var feeText by remember { mutableStateOf(editing?.fee?.takeIf { it > 0 }?.toLong()?.toString() ?: "") }
     var problem by remember { mutableStateOf<RecordProblem?>(null) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -90,13 +94,18 @@ fun RecordSheet(
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
         ) {
             Text(
-                V3Strings.recordTitle(language),
+                if (editing != null) V3Strings.editTitle(language) else V3Strings.recordTitle(language),
                 style = LedgerType.screenTitle,
                 modifier = Modifier.semantics { heading() },
             )
 
-            val kinds = RecordKind.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            // Saat mengubah, transfer tidak bisa jadi pengeluaran (dan sebaliknya): modelnya berbeda.
+            val kinds = when {
+                editing == null -> RecordKind.entries
+                editing.kind == RecordKind.TRANSFER -> listOf(RecordKind.TRANSFER)
+                else -> listOf(RecordKind.EXPENSE, RecordKind.INCOME)
+            }
+            if (kinds.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 kinds.forEachIndexed { index, option ->
                     SegmentedButton(
                         selected = kind == option,
@@ -202,12 +211,14 @@ fun RecordSheet(
                 onClick = {
                     val draft = RecordDraft(
                         kind = kind,
-                        amount = amountText.toDoubleOrNull() ?: 0.0,
+                        // Kolom hanya menerima rupiah bulat. Nominal yang tidak diketik ulang dipertahankan utuh,
+                        // supaya mengubah judul tidak membuang angka di belakang koma.
+                        amount = unchanged(amountText, editing?.amount) ?: amountText.toDoubleOrNull() ?: 0.0,
                         fromAccountId = fromId,
                         toAccountId = toId,
                         category = category,
                         title = title,
-                        fee = feeText.toDoubleOrNull() ?: 0.0,
+                        fee = unchanged(feeText, editing?.fee) ?: feeText.toDoubleOrNull() ?: 0.0,
                     )
                     val found = draft.problem(usable.size)
                     if (found == null) onSave(draft) else problem = found
@@ -217,10 +228,20 @@ fun RecordSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = LedgerSpace.touchTarget),
-            ) { Text(V3Strings.recordSave(language), style = LedgerType.rowTitle) }
+            ) { Text(if (editing != null) V3Strings.saveChanges(language) else V3Strings.recordSave(language), style = LedgerType.rowTitle) }
+            if (onDelete != null) {
+                TextButton(
+                    onClick = onDelete,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = LedgerSpace.touchTarget),
+                ) { Text(V3Strings.deleteEntry(language), color = colors.stamp, style = LedgerType.rowTitle) }
+            }
         }
     }
 }
+
+/** Nilai asli, bila teks di kolom masih sama dengan yang diisikan saat lembar dibuka. */
+private fun unchanged(text: String, original: Double?): Double? =
+    original?.takeIf { it > 0 && text == it.toLong().toString() }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

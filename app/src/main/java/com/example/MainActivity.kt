@@ -23,10 +23,10 @@ import com.example.ui.design.LedgerScaffold
 import com.example.ui.screens.WalletScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BudgetScreen
+import com.example.ui.screens.BookScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.screens.TransactionsScreen
 import com.example.ui.theme.MyApplicationTheme
 
 class MainActivity : FragmentActivity() {
@@ -148,7 +148,7 @@ fun MainScreenContent(
                 onOpenSettings = { active = LedgerDestination.SETTINGS },
                 onOpenBook = { active = LedgerDestination.BOOK },
             )
-            LedgerDestination.BOOK -> TransactionsScreen(viewModel = viewModel)
+            LedgerDestination.BOOK -> BookScreen(financeViewModel = viewModel)
             LedgerDestination.PLAN -> BudgetScreen(viewModel = viewModel)
             LedgerDestination.WALLET -> WalletScreen(viewModel = viewModel)
             LedgerDestination.SETTINGS -> SettingsScreen(viewModel = viewModel)

@@ -23,11 +23,12 @@ Version 3.0 is a ground-up rewrite and is **not released yet**. The branch `v3` 
 | Design direction (`DESIGN.md`) and flows (`docs/v3-alur.md`) | Written, awaiting build |
 | Design tokens (light and dark), `AmountText`, `LedgerRow`, navigation shell, Dompet screen | Done, covered by unit and screenshot tests |
 | Beranda and the Catat sheet (expense, income, transfer between own accounts) | Done, covered by unit and screenshot tests; not run on a device |
-| Buku, Rencana (new screens) | Not started; they still show the v2.2.5 screens |
+| Buku (entries by day, search, filters, edit, delete with Undo) | Done, covered by unit and screenshot tests; not run on a device |
+| Rencana (new screen) | Not started; it still shows the v2.2.5 screen |
 | Notification classifier rework (income, expense, transfer, promo) | Waiting for real notification samples |
 | Device and TalkBack testing | Not done |
 
-Until the remaining screens are rebuilt, Buku, Rencana, and Pengaturan are still the v2.2.5 screens running on the v3 data model, inside the new navigation shell. Beranda and Dompet are new.
+Until the remaining screens are rebuilt, Rencana and Pengaturan are still the v2.2.5 screens running on the v3 data model, inside the new navigation shell. Beranda, Buku, and Dompet are new.
 
 ## What Uangku does
 
@@ -115,7 +116,7 @@ gradle :app:testDebugUnitTest      # unit and Robolectric tests
 gradle :app:assembleDebug          # debug APK
 ```
 
-At the last full run on the `v3` branch, 70 unit and Robolectric tests passed. Nothing has been run on a device or emulator yet.
+At the last full run on the `v3` branch, 92 unit and Robolectric tests passed. Nothing has been run on a device or emulator yet.
 
 ## Changelog
 

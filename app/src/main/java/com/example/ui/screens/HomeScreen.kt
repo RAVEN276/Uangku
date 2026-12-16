@@ -309,7 +309,14 @@ fun HomeContent(
 
 /** Baris Buku untuk satu catatan atau transfer. Dipakai Beranda dan nanti layar Buku. */
 @Composable
-fun EntryRow(entry: LedgerEntry, language: String, money: MoneyFormat, now: Long, modifier: Modifier = Modifier) {
+fun EntryRow(
+    entry: LedgerEntry,
+    language: String,
+    money: MoneyFormat,
+    now: Long,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val whenText = LedgerEntries.whenLabel(entry.timestamp, now)
     val isTransfer = entry.kind == AmountKind.TRANSFER
     val title = if (isTransfer) V3Strings.transferTitle(language, entry.accountName, entry.toAccountName ?: "") else entry.title
@@ -326,6 +333,7 @@ fun EntryRow(entry: LedgerEntry, language: String, money: MoneyFormat, now: Long
         money = money,
         subtitle = subtitle,
         spokenKind = V3Strings.spokenKind(language, entry.kind),
+        onClick = onClick,
         modifier = modifier,
     )
 }

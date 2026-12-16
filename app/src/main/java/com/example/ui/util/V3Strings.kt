@@ -103,4 +103,35 @@ object V3Strings {
         com.example.domain.RecordProblem.SAME_ACCOUNT ->
             if (en(lang)) "Choose two different accounts." else "Pilih dua rekening yang berbeda."
     }
+
+    // Buku
+    fun bookTitle(lang: String) = if (en(lang)) "Ledger" else "Buku"
+    fun editTitle(lang: String) = if (en(lang)) "Edit entry" else "Ubah catatan"
+    fun saveChanges(lang: String) = if (en(lang)) "Save changes" else "Simpan"
+    fun deleteEntry(lang: String) = if (en(lang)) "Delete entry" else "Hapus catatan"
+    fun deleted(lang: String) = if (en(lang)) "Entry deleted." else "Catatan dihapus."
+    fun undo(lang: String) = if (en(lang)) "Undo" else "Batalkan"
+    fun searchLabel(lang: String) = if (en(lang)) "Search entries" else "Cari catatan"
+    fun filterAll(lang: String) = if (en(lang)) "All" else "Semua"
+    fun filterAccount(lang: String) = if (en(lang)) "Account" else "Rekening"
+    fun filterKind(lang: String) = if (en(lang)) "Type" else "Jenis"
+    fun filterCategory(lang: String) = if (en(lang)) "Category" else "Kategori"
+    fun removeFilter(lang: String, name: String) = if (en(lang)) "Remove filter: $name" else "Lepas saringan: $name"
+    fun bookEmpty(lang: String) = if (en(lang)) "No entries yet" else "Belum ada catatan"
+    fun bookEmptyBody(lang: String) =
+        if (en(lang)) "Record an expense or income and it will appear here, grouped by day."
+        else "Catat pengeluaran atau pemasukan, lalu catatan muncul di sini per hari."
+    fun bookNoMatch(lang: String) = if (en(lang)) "Nothing matches the filters" else "Tidak ada yang cocok dengan saringan"
+    fun bookNoMatchBody(lang: String) =
+        if (en(lang)) "Clear the filters or change the search text to see your entries."
+        else "Hapus saringan atau ubah kata pencarian untuk melihat catatan Anda."
+    fun clearFilters(lang: String) = if (en(lang)) "Clear filters" else "Hapus saringan"
+    fun bookLoading(lang: String) = if (en(lang)) "Loading entries" else "Memuat catatan"
+    fun bookFailed(lang: String) = if (en(lang)) "Entries could not be read" else "Catatan tidak bisa dibaca"
+    fun bookFailedBody(lang: String, cause: String) =
+        if (en(lang)) "The local database returned an error: $cause." else "Database di perangkat mengembalikan galat: $cause."
+    fun retry(lang: String) = if (en(lang)) "Try again" else "Coba lagi"
+    fun dayNetShort(lang: String) = if (en(lang)) "Net" else "Selisih"
+    fun dayNet(lang: String, signed: String) = if (en(lang)) "Day total $signed" else "Selisih hari ini $signed"
+    fun kindName(lang: String, kind: com.example.domain.AmountKind) = spokenKind(lang, kind)
 }
