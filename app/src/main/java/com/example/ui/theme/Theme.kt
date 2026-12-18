@@ -19,6 +19,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.example.ui.design.DarkLedgerColors
+import com.example.ui.design.LightLedgerColors
+import com.example.ui.design.ProvideLedger
+import com.example.ui.design.dynamicLedgerColors
 
 @Immutable
 data class UangkuSemanticColors(
@@ -266,17 +270,18 @@ fun MyApplicationTheme(
     val isDynamicActive = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val neutralBaseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
-    val baseColorScheme = if (isDynamicActive) {
-        val dynamicScheme = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        // Keep all surfaces, backgrounds, and borders clean neutral slate matte.
-        // Only apply wallpaper accent to active primary/interactive roles.
-        neutralBaseScheme.copy(
-            primary = dynamicScheme.primary,
-            onPrimary = dynamicScheme.onPrimary,
-            primaryContainer = dynamicScheme.primaryContainer,
-            onPrimaryContainer = dynamicScheme.onPrimaryContainer,
-            secondary = dynamicScheme.secondary,
-            onSecondary = dynamicScheme.onSecondary
+    val dynamicScheme = if (isDynamicActive) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        null
+    }
+
+    val baseColorScheme = if (dynamicScheme != null) {
+        dynamicScheme.copy(
+            error = neutralBaseScheme.error,
+            onError = neutralBaseScheme.onError,
+            errorContainer = neutralBaseScheme.errorContainer,
+            onErrorContainer = neutralBaseScheme.onErrorContainer,
         )
     } else {
         neutralBaseScheme
@@ -284,10 +289,29 @@ fun MyApplicationTheme(
 
     val animatedColorScheme = animateColorScheme(baseColorScheme)
     val baseSemantic = if (darkTheme) DarkUangkuColors else LightUangkuColors
-    val semanticColors = if (isDynamicActive) {
-        baseSemantic.copy(isDynamic = true)
+    val semanticColors = if (dynamicScheme != null) {
+        baseSemantic.copy(
+            isDynamic = true,
+            cardSurface = baseColorScheme.surfaceContainerLowest,
+            elevatedSubSurface = baseColorScheme.surfaceContainerLow,
+            cardBorder = baseColorScheme.outlineVariant,
+            subtleText = baseColorScheme.onSurfaceVariant,
+            gradientBackgroundStart = baseColorScheme.background,
+            gradientBackgroundEnd = baseColorScheme.background,
+            heroStart = baseColorScheme.surfaceContainerLow,
+            heroEnd = baseColorScheme.surfaceContainerLow,
+            onHero = baseColorScheme.onSurface,
+            onHeroVariant = baseColorScheme.onSurfaceVariant,
+        )
     } else {
         baseSemantic
+    }
+    val ledgerColors = if (dynamicScheme != null) {
+        dynamicLedgerColors(darkTheme = darkTheme, scheme = dynamicScheme)
+    } else if (darkTheme) {
+        DarkLedgerColors
+    } else {
+        LightLedgerColors
     }
 
     CompositionLocalProvider(LocalUangkuColors provides semanticColors) {
@@ -296,12 +320,14 @@ fun MyApplicationTheme(
             typography = Typography,
             shapes = Shapes
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = animatedColorScheme.background,
-                contentColor = animatedColorScheme.onBackground,
-                content = content
-            )
+            ProvideLedger(darkTheme = darkTheme, colors = ledgerColors) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = animatedColorScheme.background,
+                    contentColor = animatedColorScheme.onBackground,
+                    content = content
+                )
+            }
         }
     }
 }

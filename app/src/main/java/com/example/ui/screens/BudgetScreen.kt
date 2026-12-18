@@ -1,1272 +1,508 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddAlert
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.WarningAmber
+import com.example.ui.design.LedgerIcons
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.animation.animateContentSize
-import com.example.ui.theme.MotionTokens
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.ui.platform.testTag
-import com.example.ui.theme.LocalUangkuColors
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import com.example.ui.components.RupiahVisualTransformation
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.draw.alpha
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.TrackChanges
-import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Budget
+import com.example.data.model.DEFAULT_ACCOUNT_ID
+import com.example.data.model.RecurringBill
+import com.example.data.model.SavingGoal
+import com.example.domain.AmountKind
+import com.example.domain.MoneyFormat
 import com.example.ui.FinanceViewModel
-import com.example.ui.components.ExpressiveMorphChip
-import com.example.ui.components.ExpressiveSegmentOption
-import com.example.ui.components.ExpressiveSegmentedSelector
-import com.example.ui.theme.ExpressiveShapeTokens
-import com.example.ui.theme.tabular
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import java.text.NumberFormat
-import java.util.Locale
+import com.example.ui.PlanBudgetItem
+import com.example.ui.PlanLoad
+import com.example.ui.PlanRecurringBillItem
+import com.example.ui.PlanSavingGoalItem
+import com.example.ui.PlanViewModel
+import com.example.ui.design.AmountText
+import com.example.ui.design.LeaderLine
+import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerShapes
+import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerType
+import com.example.ui.design.MotionPreset
+import com.example.ui.design.ledgerSpec
 import com.example.ui.util.AppStrings
+import com.example.ui.util.V3Strings
+import kotlinx.coroutines.launch
 
+enum class PlanSectionFilter { ALL, BUDGETS, GOALS, BILLS }
+
+/**
+ * Rencana v3 dalam gaya Buku Kas: anggaran, target menabung berbasis rekening & transfer,
+ * dan tagihan rutin dengan pencatatan pembayaran yang bisa dibatalkan.
+ */
 @Composable
 fun BudgetScreen(
     viewModel: FinanceViewModel,
-    modifier: Modifier = Modifier
+    planViewModel: PlanViewModel = viewModel(),
+    modifier: Modifier = Modifier,
 ) {
-    val budgets by viewModel.allBudgets.collectAsStateWithLifecycle()
-    val transactions by viewModel.allTransactions.collectAsStateWithLifecycle()
-    val savingGoals by viewModel.allSavingGoals.collectAsStateWithLifecycle()
-    val totalBalance by viewModel.totalBalance.collectAsStateWithLifecycle()
-    val themeDark by viewModel.themeDark.collectAsStateWithLifecycle()
-    val uangkuColors = LocalUangkuColors.current
-    val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
+    val language by viewModel.appLanguage.collectAsStateWithLifecycle()
+    val currency by viewModel.selectedCurrency.collectAsStateWithLifecycle()
+    val rate by viewModel.usdToIdrRate.collectAsStateWithLifecycle()
+    val money = remember(currency, rate) { MoneyFormat(currency, rate) }
+    val state by planViewModel.state.collectAsStateWithLifecycle()
 
-    val savingChallenges by viewModel.savingChallenges.collectAsStateWithLifecycle()
-    val virtualBadges by viewModel.virtualBadges.collectAsStateWithLifecycle()
-    val showBadgeUnlockDialog by viewModel.showBadgeUnlockDialog.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        viewModel.loadSavingChallengesAndBadges()
-    }
+    var showBudgetSheet by remember { mutableStateOf(false) }
+    var editingBudget by remember { mutableStateOf<Budget?>(null) }
 
-    var activeTab by remember { mutableStateOf(0) } // 0 = Anggaran, 1 = Target Menabung
-    var showAddBudgetDialog by remember { mutableStateOf(false) }
-    var showAddSavingGoalDialog by remember { mutableStateOf(false) }
-    var editingSavingGoal by remember { mutableStateOf<com.example.data.model.SavingGoal?>(null) }
+    var showGoalSheet by remember { mutableStateOf(false) }
+    var editingGoal by remember { mutableStateOf<SavingGoal?>(null) }
+    var goalTransferTarget by remember { mutableStateOf<Pair<PlanSavingGoalItem, Boolean>?>(null) }
 
-    val selectedCurrency by viewModel.selectedCurrency.collectAsStateWithLifecycle()
-    val rubelFormat = remember(selectedCurrency) {
-        object {
-            fun format(amt: Double): String = viewModel.formatCurrency(amt)
-            fun format(amt: Long): String = viewModel.formatCurrency(amt.toDouble())
-            fun format(amt: Number): String = viewModel.formatCurrency(amt.toDouble())
+    var showBillSheet by remember { mutableStateOf(false) }
+    var editingBill by remember { mutableStateOf<RecurringBill?>(null) }
+    var billToPay by remember { mutableStateOf<RecurringBill?>(null) }
+
+    fun showUndoSnackbar(message: String, onUndo: () -> Unit) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val res = snackbar.showSnackbar(
+                message = message,
+                actionLabel = V3Strings.undo(language),
+                duration = SnackbarDuration.Long,
+            )
+            if (res == SnackbarResult.ActionPerformed) onUndo()
         }
     }
 
-    // Group valid positive expenses by category
-    val expenses = transactions.filter { it.type == "EXPENSE" && it.amount > 0.0 }
-    
-    // Filter expenses to current calendar month for monthly and category budgets
-    val currentMonthExpenses = expenses.filter { tx ->
-        val cal1 = java.util.Calendar.getInstance()
-        cal1.timeInMillis = tx.timestamp
-        val cal2 = java.util.Calendar.getInstance()
-        cal1.get(java.util.Calendar.YEAR) == cal2.get(java.util.Calendar.YEAR) &&
-        cal1.get(java.util.Calendar.MONTH) == cal2.get(java.util.Calendar.MONTH)
+    PlanContent(
+        language = language,
+        state = state,
+        money = money,
+        snackbar = snackbar,
+        onRetry = planViewModel::retryLoad,
+        onAddBudget = { editingBudget = null; showBudgetSheet = true },
+        onEditBudget = { editingBudget = it; showBudgetSheet = true },
+        onDeleteBudget = { budget ->
+            planViewModel.deleteBudget(budget)
+            showUndoSnackbar(V3Strings.planBudgetDeleted(language)) {
+                planViewModel.restoreBudget(budget)
+            }
+        },
+        onAddGoal = { editingGoal = null; showGoalSheet = true },
+        onEditGoal = { editingGoal = it; showGoalSheet = true },
+        onDeleteGoal = { item ->
+            val linkedId = item.linkedAccount?.id
+            planViewModel.deleteSavingGoal(item.goal)
+            showUndoSnackbar(V3Strings.planGoalDeleted(language)) {
+                planViewModel.restoreSavingGoal(item.goal, linkedId)
+            }
+        },
+        onCreateGoalAccount = { goal -> planViewModel.createSavingsAccountForLegacyGoal(goal) },
+        onDepositGoal = { item -> goalTransferTarget = item to true },
+        onWithdrawGoal = { item -> goalTransferTarget = item to false },
+        onAddBill = { editingBill = null; showBillSheet = true },
+        onEditBill = { editingBill = it; showBillSheet = true },
+        onDeleteBill = { bill ->
+            planViewModel.deleteRecurringBill(bill)
+            showUndoSnackbar(V3Strings.planBillDeleted(language)) {
+                planViewModel.restoreRecurringBill(bill)
+            }
+        },
+        onPayBill = { bill ->
+            val ready = state as? PlanLoad.Ready
+            val activeAccounts = ready?.activeAccounts.orEmpty()
+            if (activeAccounts.size <= 1) {
+                val accountId = activeAccounts.firstOrNull()?.id ?: DEFAULT_ACCOUNT_ID
+                planViewModel.markBillPaid(bill, accountId) { tx, prevClaimed ->
+                    showUndoSnackbar(V3Strings.planBillPaidMessage(language, bill.title)) {
+                        planViewModel.undoBillPayment(bill, prevClaimed, tx)
+                    }
+                }
+            } else {
+                billToPay = bill
+            }
+        },
+        modifier = modifier,
+    )
+
+    val ready = state as? PlanLoad.Ready
+    if (showBudgetSheet && ready != null) {
+        BudgetEditSheet(
+            language = language,
+            currency = currency,
+            money = money,
+            existingBudgets = ready.budgets.map { it.budget },
+            editing = editingBudget,
+            onDismiss = { showBudgetSheet = false },
+            onSave = { cat, limit, threshold ->
+                planViewModel.saveBudget(cat, limit, threshold)
+                showBudgetSheet = false
+            },
+        )
     }
-    
-    val totalExpenseSum = currentMonthExpenses.sumOf { it.amount }
-    
-    val expensesByCategory = currentMonthExpenses.groupBy { it.category }
-        .mapValues { (_, txs) -> txs.sumOf { it.amount } }
 
-    val todayExpenseSum = expenses.filter { tx ->
-        val cal1 = java.util.Calendar.getInstance()
-        cal1.timeInMillis = tx.timestamp
-        val cal2 = java.util.Calendar.getInstance()
-        cal1.get(java.util.Calendar.YEAR) == cal2.get(java.util.Calendar.YEAR) &&
-        cal1.get(java.util.Calendar.DAY_OF_YEAR) == cal2.get(java.util.Calendar.DAY_OF_YEAR)
-    }.sumOf { it.amount }
+    if (showGoalSheet && ready != null) {
+        SavingGoalEditSheet(
+            language = language,
+            currency = currency,
+            money = money,
+            accounts = ready.activeAccounts,
+            editing = editingGoal,
+            initialTargetDateMillis = editingGoal?.let { planViewModel.goalTargetMillisFor(it.id) },
+            initialReminderEnabled = editingGoal?.let { planViewModel.isGoalReminderEnabled(it.id) } ?: false,
+            onDismiss = { showGoalSheet = false },
+            onCreate = { title, target, date, cat, existingAccId, targetMillis, notify ->
+                planViewModel.createSavingGoal(title, target, date, cat, existingAccId, targetMillis, notify)
+                showGoalSheet = false
+            },
+            onUpdate = { updated, targetMillis, notify ->
+                planViewModel.updateSavingGoal(updated, targetMillis, notify)
+                showGoalSheet = false
+            },
+        )
+    }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isCompactWidth = maxWidth < 600.dp
+    val activeGoalTransfer = goalTransferTarget
+    if (activeGoalTransfer != null && ready != null) {
+        val (item, isDeposit) = activeGoalTransfer
+        val goalAccId = item.linkedAccount?.id
+        if (goalAccId != null) {
+            GoalTransferSheet(
+                language = language,
+                currency = currency,
+                money = money,
+                item = item,
+                isDeposit = isDeposit,
+                accounts = ready.activeAccounts,
+                balances = ready.accountBalances,
+                onDismiss = { goalTransferTarget = null },
+                onSubmit = { otherAccId, amountIdr ->
+                    val prevGoal = item.goal
+                    planViewModel.transferForSavingGoal(
+                        goal = prevGoal,
+                        goalAccountId = goalAccId,
+                        counterpartAccountId = otherAccId,
+                        amount = amountIdr,
+                        isDeposit = isDeposit,
+                    ) { transfer ->
+                        showUndoSnackbar(V3Strings.planGoalTransferRecorded(language, isDeposit)) {
+                            planViewModel.undoGoalTransfer(transfer, prevGoal)
+                        }
+                    }
+                    goalTransferTarget = null
+                },
+            )
+        }
+    }
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent
-        ) { innerPadding ->
-            Box(
+    if (showBillSheet) {
+        RecurringBillEditSheet(
+            language = language,
+            currency = currency,
+            money = money,
+            editing = editingBill,
+            initialReminderEnabled = editingBill?.let { planViewModel.isBillReminderEnabled(it.id) } ?: true,
+            onDismiss = { showBillSheet = false },
+            onCreate = { title, amount, cat, cycle, due, notify ->
+                planViewModel.addRecurringBill(title, amount, cat, cycle, due, notify)
+                showBillSheet = false
+            },
+            onUpdate = { updated, notify ->
+                planViewModel.updateRecurringBill(updated, notify)
+                showBillSheet = false
+            },
+        )
+    }
+
+    val payingBill = billToPay
+    if (payingBill != null && ready != null) {
+        BillPayAccountSheet(
+            language = language,
+            money = money,
+            bill = payingBill,
+            accounts = ready.activeAccounts,
+            balances = ready.accountBalances,
+            onDismiss = { billToPay = null },
+            onConfirm = { accId ->
+                planViewModel.markBillPaid(payingBill, accId) { tx, prevClaimed ->
+                    showUndoSnackbar(V3Strings.planBillPaidMessage(language, payingBill.title)) {
+                        planViewModel.undoBillPayment(payingBill, prevClaimed, tx)
+                    }
+                }
+                billToPay = null
+            },
+        )
+    }
+}
+
+@Composable
+fun PlanContent(
+    language: String,
+    state: PlanLoad,
+    money: MoneyFormat,
+    snackbar: SnackbarHostState,
+    onRetry: () -> Unit,
+    onAddBudget: () -> Unit,
+    onEditBudget: (Budget) -> Unit,
+    onDeleteBudget: (Budget) -> Unit,
+    onAddGoal: () -> Unit,
+    onEditGoal: (SavingGoal) -> Unit,
+    onDeleteGoal: (PlanSavingGoalItem) -> Unit,
+    onCreateGoalAccount: (SavingGoal) -> Unit,
+    onDepositGoal: (PlanSavingGoalItem) -> Unit,
+    onWithdrawGoal: (PlanSavingGoalItem) -> Unit,
+    onAddBill: () -> Unit,
+    onEditBill: (RecurringBill) -> Unit,
+    onDeleteBill: (RecurringBill) -> Unit,
+    onPayBill: (RecurringBill) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Ledger.colors
+    var filter by remember { mutableStateOf(PlanSectionFilter.ALL) }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("plan_screen"),
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(innerPadding),
-                contentAlignment = Alignment.TopCenter
+                    .widthIn(max = LedgerSpace.contentMaxWidth)
+                    .statusBarsPadding()
+                    .testTag("plan_lazy_list"),
+                contentPadding = PaddingValues(bottom = LedgerSpace.xl),
+                verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 900.dp)
-                ) {
-                    // SPATIAL HEADER
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(bottomStart = ExpressiveShapeTokens.HeroCorner, bottomEnd = ExpressiveShapeTokens.HeroCorner))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant,
-                                RoundedCornerShape(bottomStart = ExpressiveShapeTokens.HeroCorner, bottomEnd = ExpressiveShapeTokens.HeroCorner)
-                            )
-                            .padding(top = 36.dp, bottom = 20.dp, start = 20.dp, end = 20.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = AppStrings.budgetsTitle(appLanguage),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                if (activeTab == 0) {
-                                    Button(
-                                        onClick = { showAddBudgetDialog = true },
-                                        shape = RoundedCornerShape(16.dp),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("budget_add_floating_action_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.LibraryAdd,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = AppStrings.newBudget(appLanguage),
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = { showAddSavingGoalDialog = true },
-                                        shape = RoundedCornerShape(16.dp),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("saving_goal_add_floating_action_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = AppStrings.newSavingGoal(appLanguage),
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-
-                            // M3 Expressive Segmented Selector
-                            ExpressiveSegmentedSelector(
-                                options = listOf(
-                                    ExpressiveSegmentOption(key = "budgets", label = AppStrings.budgetTab(appLanguage)),
-                                    ExpressiveSegmentOption(key = "goals", label = AppStrings.savingGoalTab(appLanguage))
-                                ),
-                                selectedKey = if (activeTab == 0) "budgets" else "goals",
-                                onSelect = { key -> activeTab = if (key == "budgets") 0 else 1 }
-                            )
-                        }
-                    }
-
-                    // Content Below Header
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(top = 16.dp, bottom = if (isCompactWidth) 112.dp else 40.dp)
-                    ) {
-            if (activeTab == 0) {
-                // Overall and Daily budgets if configured
-                val overallBudget = budgets.find { it.category == "ALL" }
-                val dailyBudget = budgets.find { it.category == "DAILY" }
-
-                if (overallBudget == null && dailyBudget == null) {
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateContentSize()
-                                .testTag("empty_budget_placeholder"),
-                            colors = CardDefaults.cardColors(containerColor = uangkuColors.cardSurface),
-                            shape = RoundedCornerShape(32.dp),
-                            border = BorderStroke(1.dp, uangkuColors.cardBorder)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(imageVector = Icons.Default.Info, contentDescription = "Info", tint = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = AppStrings.emptyBudgetTitle(appLanguage),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = AppStrings.emptyBudgetDesc(appLanguage),
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    if (overallBudget != null) {
-                        item {
-                            val progressPercent = if (overallBudget.limitAmount > 0) {
-                                (totalExpenseSum / overallBudget.limitAmount * 100).toInt()
-                            } else {
-                                0
-                            }
-
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize()
-                                    .testTag("overall_budget_card"),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = uangkuColors.cardSurface,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                border = BorderStroke(1.dp, uangkuColors.cardBorder),
-                                shape = RoundedCornerShape(ExpressiveShapeTokens.BentoCorner)
-                            ) {
-                                Column(modifier = Modifier.padding(20.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(38.dp)
-                                                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.NotificationsActive,
-                                                    contentDescription = "Notification",
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Text(
-                                                text = AppStrings.monthlyBudgetLimit(appLanguage),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
-
-                                        IconButton(onClick = { viewModel.deleteBudget(overallBudget) }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = AppStrings.delete(appLanguage),
-                                                tint = uangkuColors.expenseText
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = AppStrings.usedAmount(appLanguage, rubelFormat.format(totalExpenseSum).replace(",00", "")),
-                                            style = MaterialTheme.typography.bodyMedium.tabular(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = AppStrings.limitAmount(appLanguage, rubelFormat.format(overallBudget.limitAmount).replace(",00", "")),
-                                            style = MaterialTheme.typography.bodyMedium.tabular(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    // Colored progress bar based on warnings
-                                    val progressBarColor = if (progressPercent >= overallBudget.alertThresholdPercent) {
-                                        MaterialTheme.colorScheme.error
-                                    } else if (progressPercent >= 50) {
-                                        uangkuColors.warningText
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(10.dp)
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(uangkuColors.elevatedSubSurface)
-                                    ) {
-                                        val targetProgressFraction = if (overallBudget.limitAmount > 0) {
-                                            (totalExpenseSum / overallBudget.limitAmount).toFloat().coerceIn(0f, 1f)
-                                        } else {
-                                            0f
-                                        }
-                                        val progressFraction by androidx.compose.animation.core.animateFloatAsState(
-                                            targetValue = targetProgressFraction, 
-                                            animationSpec = MotionTokens.dataProgressSpec,
-                                            label = "progressAnim1"
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(progressFraction)
-                                                .fillMaxSize()
-                                                .background(progressBarColor)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = AppStrings.usagePortion(appLanguage, progressPercent),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (progressPercent >= overallBudget.alertThresholdPercent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-
-                                        Text(
-                                            text = AppStrings.alertActiveAt(appLanguage, overallBudget.alertThresholdPercent),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (dailyBudget != null) {
-                        item {
-                            val progressPercentDaily = if (dailyBudget.limitAmount > 0) {
-                                (todayExpenseSum / dailyBudget.limitAmount * 100).toInt()
-                            } else {
-                                0
-                            }
-
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize()
-                                    .testTag("daily_budget_card"),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = uangkuColors.cardSurface,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                border = BorderStroke(1.dp, uangkuColors.cardBorder),
-                                shape = RoundedCornerShape(ExpressiveShapeTokens.BentoCorner)
-                            ) {
-                                Column(modifier = Modifier.padding(20.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(38.dp)
-                                                    .background(uangkuColors.elevatedSubSurface, RoundedCornerShape(12.dp)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.AddAlert,
-                                                    contentDescription = "Alert",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Text(
-                                                text = AppStrings.dailyBudgetLimit(appLanguage),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
-
-                                        IconButton(onClick = { viewModel.deleteBudget(dailyBudget) }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = AppStrings.delete(appLanguage),
-                                                tint = uangkuColors.expenseText
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = AppStrings.todayAmount(appLanguage, rubelFormat.format(todayExpenseSum).replace(",00", "")),
-                                            style = MaterialTheme.typography.bodyMedium.tabular(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = AppStrings.limitAmount(appLanguage, rubelFormat.format(dailyBudget.limitAmount).replace(",00", "")),
-                                            style = MaterialTheme.typography.bodyMedium.tabular(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    // Colored progress bar based on warnings
-                                    val progressBarColorDaily = if (progressPercentDaily >= dailyBudget.alertThresholdPercent) {
-                                        MaterialTheme.colorScheme.error
-                                    } else if (progressPercentDaily >= 50) {
-                                        uangkuColors.warningText
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(10.dp)
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(uangkuColors.elevatedSubSurface)
-                                    ) {
-                                        val targetProgressFractionDaily = if (dailyBudget.limitAmount > 0) {
-                                            (todayExpenseSum / dailyBudget.limitAmount).toFloat().coerceIn(0f, 1f)
-                                        } else {
-                                            0f
-                                        }
-                                        val progressFractionDaily by androidx.compose.animation.core.animateFloatAsState(
-                                            targetValue = targetProgressFractionDaily,
-                                            animationSpec = MotionTokens.dataProgressSpec,
-                                            label = "progressAnim2"
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(progressFractionDaily)
-                                                .fillMaxSize()
-                                                .background(progressBarColorDaily)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = AppStrings.usagePortion(appLanguage, progressPercentDaily),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (progressPercentDaily >= dailyBudget.alertThresholdPercent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-
-                                        Text(
-                                            text = AppStrings.alertActiveAt(appLanguage, dailyBudget.alertThresholdPercent),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Categories list headers
                 item {
-                    Text(
-                        text = AppStrings.categoryBudgetTitle(appLanguage),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-
-                val categoryBudgets = budgets.filter { it.category != "ALL" && it.category != "DAILY" }
-                if (categoryBudgets.isEmpty()) {
-                    item {
-                        Text(
-                            text = AppStrings.emptyCategoryBudgetDesc(appLanguage),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                    }
-                } else {
-                    items(categoryBudgets, key = { "budget_${it.category}" }) { budget ->
-                        val spentOnCategory = expensesByCategory[budget.category] ?: 0.0
-                        val percent = if (budget.limitAmount > 0) {
-                            (spentOnCategory / budget.limitAmount * 100).toInt()
-                        } else {
-                            0
-                        }
-
-                        Card(
-                            modifier = Modifier
-                                .animateItem()
-                                .fillMaxWidth()
-                                .animateContentSize()
-                                .testTag("category_budget_${budget.category}"),
-                            colors = CardDefaults.cardColors(containerColor = uangkuColors.cardSurface),
-                            shape = RoundedCornerShape(32.dp),
-                            border = BorderStroke(1.dp, uangkuColors.cardBorder)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = budget.category.take(1),
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = AppStrings.translateCategory(budget.category, appLanguage),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-
-                                    IconButton(onClick = { viewModel.deleteBudget(budget) }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = AppStrings.delete(appLanguage),
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = AppStrings.usedAmount(appLanguage, rubelFormat.format(spentOnCategory).replace(",00", "")),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = AppStrings.remainingAmount(appLanguage, rubelFormat.format((budget.limitAmount - spentOnCategory).coerceAtLeast(0.0)).replace(",00", "")),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (spentOnCategory > budget.limitAmount) MaterialTheme.colorScheme.error else uangkuColors.incomeText,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                val targetProgressFraction = if (budget.limitAmount > 0) {
-                                    (spentOnCategory / budget.limitAmount).toFloat().coerceIn(0f, 1f)
-                                } else {
-                                    0f
-                                }
-                                val progressFraction by androidx.compose.animation.core.animateFloatAsState(
-                                    targetValue = targetProgressFraction, 
-                                    animationSpec = MotionTokens.dataProgressSpec,
-                                    label = "progressAnim3"
-                                )
-                                LinearProgressIndicator(
-                                    progress = { progressFraction },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = if (percent >= budget.alertThresholdPercent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = AppStrings.percentUsed(appLanguage, percent),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (percent >= budget.alertThresholdPercent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    Text(
-                                        text = AppStrings.limitAmount(appLanguage, rubelFormat.format(budget.limitAmount).replace(",00", "")),
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (activeTab == 1) {
-                if (savingGoals.isEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateContentSize()
-                                .padding(vertical = 16.dp),
-                            colors = CardDefaults.cardColors(containerColor = uangkuColors.cardSurface),
-                            shape = RoundedCornerShape(32.dp),
-                            border = BorderStroke(1.dp, uangkuColors.cardBorder)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Savings,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                Text(
-                                    text = AppStrings.emptySavingGoalTitle(appLanguage),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = AppStrings.emptySavingGoalDesc(appLanguage),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    items(savingGoals, key = { "goal_${it.id}" }) { goal ->
-                        SavingGoalCard(
-                            modifier = Modifier.animateItem(),
-                            goal = goal,
-                            rubelFormat = { rubelFormat.format(it) },
-                            currentBalance = totalBalance,
-                            appLanguage = appLanguage,
-                            onEdit = { editingSavingGoal = goal },
-                            onDelete = { viewModel.deleteSavingGoal(goal) }
-                        )
-                    }
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.navigationBarsPadding().height(8.dp))
-            }
-        }
-        }
-        }
-        }
-    }
-
-    // Modal dialogue limit set up
-    if (showAddBudgetDialog) {
-        val hasMonthly = budgets.any { it.category == "ALL" }
-        val hasDaily = budgets.any { it.category == "DAILY" }
-
-        val catsOptions = listOfNotNull(
-            if (!hasMonthly) "ALL" to AppStrings.totalMonthlySpending(appLanguage) else null,
-            if (!hasDaily) "DAILY" to AppStrings.totalDailySpending(appLanguage) else null,
-            "Makanan" to AppStrings.translateCategory("Makanan", appLanguage),
-            "Belanja" to AppStrings.translateCategory("Belanja", appLanguage),
-            "Transportasi" to AppStrings.translateCategory("Transportasi", appLanguage),
-            "Sewa" to AppStrings.translateCategory("Sewa", appLanguage),
-            "Lainnya" to AppStrings.translateCategory("Lainnya", appLanguage)
-        )
-
-        val initialChoice = remember(catsOptions) { catsOptions.firstOrNull()?.first ?: "Makanan" }
-        var categoryChoice by remember(catsOptions) { mutableStateOf(initialChoice) }
-        var limitInput by remember { mutableStateOf("") }
-        var alertPercentInput by remember { mutableStateOf("80") }
-
-        Dialog(onDismissRequest = { showAddBudgetDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = AppStrings.setBudgetTitle(appLanguage),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Text(
-                        text = AppStrings.selectCategoryTarget(appLanguage),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // Scrollable select choices to avoid keyboard overlap / small display bugs
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 180.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = LedgerSpace.lg)
+                            .padding(top = LedgerSpace.lg),
+                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
                     ) {
-                        catsOptions.forEach { (valStr, choiceLabel) ->
-                            val isSelected = categoryChoice == valStr
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .animateContentSize()
-                                    .background(
-                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable { categoryChoice = valStr }
-                                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(
-                                    text = choiceLabel,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                        Text(
+                            text = V3Strings.planTitle(language),
+                            style = LedgerType.screenTitle,
+                            color = colors.ink,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                        ) {
+                            listOf(
+                                PlanSectionFilter.ALL to V3Strings.planFilterAll(language),
+                                PlanSectionFilter.BUDGETS to V3Strings.planSectionBudgets(language),
+                                PlanSectionFilter.GOALS to V3Strings.planSectionGoals(language),
+                                PlanSectionFilter.BILLS to V3Strings.planSectionBills(language),
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = filter == key,
+                                    onClick = { filter = key },
+                                    label = { Text(label, style = LedgerType.rowMeta, maxLines = 1) },
+                                    shape = LedgerShapes.chip,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = colors.card,
+                                        labelColor = colors.ink,
+                                        selectedContainerColor = colors.greenContainer,
+                                        selectedLabelColor = colors.onGreenContainer,
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = LedgerSpace.touchTarget)
+                                        .testTag("plan_filter_${key.name.lowercase()}"),
                                 )
                             }
                         }
                     }
+                }
 
-                    OutlinedTextField(
-                        value = limitInput,
-                        onValueChange = { input ->
-                            val clean = input.filter { it.isDigit() }
-                            if (clean.length <= 15) {
-                                limitInput = clean
-                            }
-                        },
-                        label = { Text(AppStrings.budgetLimitLabel(appLanguage, selectedCurrency)) },
-                        placeholder = { Text(AppStrings.budgetAmountPlaceholder(appLanguage, selectedCurrency == "USD")) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        visualTransformation = RupiahVisualTransformation(isUsd = selectedCurrency == "USD"),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    OutlinedTextField(
-                        value = alertPercentInput,
-                        onValueChange = { alertPercentInput = it },
-                        label = { Text(AppStrings.alertTriggerLabel(appLanguage)) },
-                        placeholder = { Text("default: 80") },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(onClick = { showAddBudgetDialog = false }) {
-                            Text(AppStrings.cancel(appLanguage))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                val cleanLim = limitInput.filter { it.isDigit() }
-                                val limAmount = cleanLim.toDoubleOrNull() ?: 0.0
-                                val percentTrigger = alertPercentInput.toIntOrNull() ?: 80
-                                if (limAmount > 0) {
-                                    viewModel.setBudget(
-                                        category = categoryChoice,
-                                        amount = limAmount,
-                                        alertThreshold = percentTrigger
-                                    )
-                                    showAddBudgetDialog = false
-                                }
-                            },
-                            enabled = limitInput.filter { it.isDigit() }.isNotEmpty()
-                        ) {
-                            Text(AppStrings.apply(appLanguage))
+                when (state) {
+                    PlanLoad.Loading -> {
+                        item {
+                            PlanMessageCard(
+                                title = V3Strings.planLoading(language),
+                                body = null,
+                            )
                         }
                     }
-                }
-            }
-        }
-    }
 
-    if (showAddSavingGoalDialog) {
-        var goalTitle by remember { mutableStateOf("") }
-        var targetAmtInput by remember { mutableStateOf("") }
-        var targetDateInput by remember { mutableStateOf("") }
-        var categoryChoice by remember { mutableStateOf("Tabungan") }
+                    is PlanLoad.Failed -> {
+                        item {
+                            PlanMessageCard(
+                                title = V3Strings.planFailed(language),
+                                body = V3Strings.bookFailedBody(language, state.cause),
+                                actionLabel = V3Strings.retry(language),
+                                onAction = onRetry,
+                            )
+                        }
+                    }
 
-        val catsOptions = listOf("Gawai", "Liburan", "Dana Darurat", "Kendaraan", "Lainnya")
-
-        Dialog(onDismissRequest = { showAddSavingGoalDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = AppStrings.newSavingGoalTitle(appLanguage),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    OutlinedTextField(
-                        value = goalTitle,
-                        onValueChange = { goalTitle = it },
-                        label = { Text(AppStrings.goalNameLabel(appLanguage)) },
-                        placeholder = { Text(AppStrings.goalNamePlaceholder(appLanguage)) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    OutlinedTextField(
-                        value = targetAmtInput,
-                        onValueChange = { input ->
-                            val clean = input.filter { it.isDigit() }
-                            if (clean.length <= 15) {
-                                targetAmtInput = clean
-                            }
-                        },
-                        label = { Text(AppStrings.targetAmountLabel(appLanguage, selectedCurrency)) },
-                        placeholder = { Text(AppStrings.savingTargetPlaceholder(appLanguage, selectedCurrency == "USD")) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        visualTransformation = RupiahVisualTransformation(isUsd = selectedCurrency == "USD"),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    OutlinedTextField(
-                        value = targetDateInput,
-                        onValueChange = { targetDateInput = it },
-                        label = { Text(AppStrings.targetDateLabel(appLanguage)) },
-                        placeholder = { Text(AppStrings.targetDatePlaceholder(appLanguage)) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    Text(
-                        text = AppStrings.selectCategory(appLanguage),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        catsOptions.forEach { cat ->
-                            val isSelected = categoryChoice == cat
-                            ExpressiveMorphChip(
-                                selected = isSelected,
-                                onClick = { categoryChoice = cat }
-                            ) {
-                                Text(
-                                    text = AppStrings.translateCategory(cat, appLanguage),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                    is PlanLoad.Ready -> {
+                        if (filter == PlanSectionFilter.ALL || filter == PlanSectionFilter.BUDGETS) {
+                            item {
+                                PlanSectionHeader(
+                                    title = V3Strings.planSectionBudgets(language),
+                                    actionLabel = V3Strings.planAddBudget(language),
+                                    actionTag = "plan_add_budget_button",
+                                    onAction = onAddBudget,
                                 )
                             }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(onClick = { showAddSavingGoalDialog = false }) {
-                            Text(AppStrings.cancel(appLanguage))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                val cleanAmt = targetAmtInput.filter { it.isDigit() }
-                                val targetAmt = cleanAmt.toDoubleOrNull() ?: 0.0
-                                if (goalTitle.isNotEmpty() && targetAmt > 0) {
-                                    viewModel.addSavingGoal(
-                                        title = goalTitle,
-                                        targetAmount = targetAmt,
-                                        currentAmount = 0.0,
-                                        targetDate = targetDateInput.ifEmpty { AppStrings.targetDateSoon(appLanguage) },
-                                        category = categoryChoice
+                            if (state.budgets.isEmpty()) {
+                                item {
+                                    PlanEmptySectionCard(
+                                        message = V3Strings.planBudgetEmpty(language),
+                                        actionLabel = V3Strings.planAddBudget(language),
+                                        onAction = onAddBudget,
+                                        tag = "plan_empty_budgets",
                                     )
-                                    showAddSavingGoalDialog = false
                                 }
-                            },
-                            enabled = goalTitle.isNotEmpty() && targetAmtInput.filter { it.isDigit() }.isNotEmpty()
-                        ) {
-                            Text(AppStrings.createGoal(appLanguage))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (editingSavingGoal != null) {
-        val currentGoal = editingSavingGoal!!
-        var goalTitle by remember { mutableStateOf(currentGoal.title) }
-        var targetAmtInput by remember { mutableStateOf(currentGoal.targetAmount.toLong().toString()) }
-        var targetDateInput by remember { mutableStateOf(currentGoal.targetDate) }
-        var categoryChoice by remember { mutableStateOf(currentGoal.category) }
-
-        val catsOptions = listOf("Gawai", "Liburan", "Dana Darurat", "Kendaraan", "Lainnya")
-
-        Dialog(onDismissRequest = { editingSavingGoal = null }) {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = AppStrings.editSavingGoalTitle(appLanguage),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    OutlinedTextField(
-                        value = goalTitle,
-                        onValueChange = { goalTitle = it },
-                        label = { Text(AppStrings.goalNameLabel(appLanguage)) },
-                        placeholder = { Text(AppStrings.goalNamePlaceholder(appLanguage)) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    OutlinedTextField(
-                        value = targetAmtInput,
-                        onValueChange = { input ->
-                            val clean = input.filter { it.isDigit() }
-                            if (clean.length <= 15) {
-                                targetAmtInput = clean
+                            } else {
+                                items(state.budgets, key = { "budget_${it.budget.category}" }) { item ->
+                                    PlanBudgetCard(
+                                        language = language,
+                                        item = item,
+                                        money = money,
+                                        onEdit = { onEditBudget(item.budget) },
+                                        onDelete = { onDeleteBudget(item.budget) },
+                                    )
+                                }
                             }
-                        },
-                        label = { Text(AppStrings.targetAmountLabel(appLanguage, selectedCurrency)) },
-                        placeholder = { Text(AppStrings.savingTargetPlaceholder(appLanguage, selectedCurrency == "USD")) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        visualTransformation = RupiahVisualTransformation(isUsd = selectedCurrency == "USD"),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
+                        }
 
-                    OutlinedTextField(
-                        value = targetDateInput,
-                        onValueChange = { targetDateInput = it },
-                        label = { Text(AppStrings.targetDateLabel(appLanguage)) },
-                        placeholder = { Text(AppStrings.targetDatePlaceholder(appLanguage)) },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-
-                    Text(
-                        text = AppStrings.selectCategory(appLanguage),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        catsOptions.forEach { cat ->
-                            val isSelected = categoryChoice == cat
-                            ExpressiveMorphChip(
-                                selected = isSelected,
-                                onClick = { categoryChoice = cat }
-                            ) {
-                                Text(
-                                    text = AppStrings.translateCategory(cat, appLanguage),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                        if (filter == PlanSectionFilter.ALL || filter == PlanSectionFilter.GOALS) {
+                            item {
+                                PlanSectionHeader(
+                                    title = V3Strings.planSectionGoals(language),
+                                    actionLabel = V3Strings.planAddGoal(language),
+                                    actionTag = "plan_add_goal_button",
+                                    onAction = onAddGoal,
                                 )
                             }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(onClick = { editingSavingGoal = null }) {
-                            Text(AppStrings.cancel(appLanguage))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                val cleanAmt = targetAmtInput.filter { it.isDigit() }
-                                val targetAmt = cleanAmt.toDoubleOrNull() ?: 0.0
-                                if (goalTitle.isNotEmpty() && targetAmt > 0) {
-                                    val updatedGoal = currentGoal.copy(
-                                        title = goalTitle,
-                                        targetAmount = targetAmt,
-                                        targetDate = targetDateInput.ifEmpty { AppStrings.targetDateSoon(appLanguage) },
-                                        category = categoryChoice
+                            if (state.savingGoals.isEmpty()) {
+                                item {
+                                    PlanEmptySectionCard(
+                                        message = V3Strings.planGoalEmpty(language),
+                                        actionLabel = V3Strings.planAddGoal(language),
+                                        onAction = onAddGoal,
+                                        tag = "plan_empty_goals",
                                     )
-                                    viewModel.updateSavingGoal(updatedGoal)
-                                    editingSavingGoal = null
                                 }
-                            },
-                            enabled = goalTitle.isNotEmpty() && targetAmtInput.filter { it.isDigit() }.isNotEmpty()
-                        ) {
-                            Text(AppStrings.saveChanges(appLanguage))
+                            } else {
+                                items(state.savingGoals, key = { "goal_${it.goal.id}" }) { item ->
+                                    PlanSavingGoalCard(
+                                        language = language,
+                                        item = item,
+                                        money = money,
+                                        onEdit = { onEditGoal(item.goal) },
+                                        onDelete = { onDeleteGoal(item) },
+                                        onCreateAccount = { onCreateGoalAccount(item.goal) },
+                                        onDeposit = { onDepositGoal(item) },
+                                        onWithdraw = { onWithdrawGoal(item) },
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-            }
-        }
-    }
 
-    if (showBadgeUnlockDialog != null) {
-        val badge = showBadgeUnlockDialog!!
-        androidx.compose.ui.window.Dialog(onDismissRequest = { viewModel.dismissBadgeUnlockDialog() }) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(32.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = CardDefaults.outlinedCardBorder()
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text(
-                        text = AppStrings.congratsTitle(appLanguage),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = badgeIconFor(badge.icon),
-                            contentDescription = badge.name,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(52.dp)
-                        )
-                    }
-                    
-                    Text(
-                        text = AppStrings.badgeUnlocked(appLanguage, badge.name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    
-                    Text(
-                        text = badge.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    
-                    Button(
-                        onClick = { viewModel.dismissBadgeUnlockDialog() },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                    ) {
-                        Text(AppStrings.claimAndShare(appLanguage), fontWeight = FontWeight.Bold)
+                        if (filter == PlanSectionFilter.ALL || filter == PlanSectionFilter.BILLS) {
+                            item {
+                                PlanSectionHeader(
+                                    title = V3Strings.planSectionBills(language),
+                                    actionLabel = V3Strings.planAddBill(language),
+                                    actionTag = "plan_add_bill_button",
+                                    onAction = onAddBill,
+                                )
+                            }
+                            if (state.recurringBills.isEmpty()) {
+                                item {
+                                    PlanEmptySectionCard(
+                                        message = V3Strings.planBillEmpty(language),
+                                        actionLabel = V3Strings.planAddBill(language),
+                                        onAction = onAddBill,
+                                        tag = "plan_empty_bills",
+                                    )
+                                }
+                            } else {
+                                items(state.recurringBills, key = { "bill_${it.bill.id}" }) { item ->
+                                    PlanRecurringBillCard(
+                                        language = language,
+                                        item = item,
+                                        money = money,
+                                        onEdit = { onEditBill(item.bill) },
+                                        onDelete = { onDeleteBill(item.bill) },
+                                        onPay = { onPayBill(item.bill) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1275,173 +511,495 @@ fun BudgetScreen(
 }
 
 @Composable
-fun SavingGoalCard(
-    modifier: Modifier = Modifier,
-    goal: com.example.data.model.SavingGoal,
-    rubelFormat: (Double) -> String,
-    currentBalance: Double,
-    appLanguage: String,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+private fun PlanSectionHeader(
+    title: String,
+    actionLabel: String,
+    actionTag: String,
+    onAction: () -> Unit,
 ) {
-    val targetProgressFraction = if (goal.targetAmount > 0) {
-        (currentBalance / goal.targetAmount).toFloat().coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val progressFraction by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = targetProgressFraction,
-        animationSpec = MotionTokens.dataProgressSpec,
-        label = "progressAnim4"
-    )
-    val progressPercent = (progressFraction * 100).toInt()
-
-    val uangkuColors = LocalUangkuColors.current
-
-    Card(
-        modifier = modifier
+    val colors = Ledger.colors
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize()
-            .testTag("saving_goal_card_${goal.id}"),
-        colors = CardDefaults.cardColors(
-            containerColor = uangkuColors.cardSurface
-        ),
-        shape = RoundedCornerShape(32.dp),
-        border = BorderStroke(1.dp, uangkuColors.cardBorder)
+            .padding(horizontal = LedgerSpace.lg)
+            .padding(top = LedgerSpace.xs),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Text(
+            text = title,
+            style = LedgerType.groupHeader,
+            color = colors.inkMuted,
+            modifier = Modifier.semantics { heading() },
+        )
+        TextButton(
+            onClick = onAction,
+            modifier = Modifier
+                .heightIn(min = LedgerSpace.touchTarget)
+                .testTag(actionTag),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.green)
+            Spacer(Modifier.width(LedgerSpace.xs))
+            Text(actionLabel, style = LedgerType.rowTitle, color = colors.green, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun PlanEmptySectionCard(
+    message: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    tag: String,
+) {
+    val colors = Ledger.colors
+    Surface(
+        shape = LedgerShapes.card,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.rule),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LedgerSpace.lg)
+            .testTag(tag),
+    ) {
+        Column(
+            modifier = Modifier.padding(LedgerSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        ) {
+            Text(message, style = LedgerType.rowMeta, color = colors.inkMuted)
+            OutlinedButton(
+                onClick = onAction,
+                shape = LedgerShapes.button,
+                border = BorderStroke(1.dp, colors.rule),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.green),
+                modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
+                Text(actionLabel, style = LedgerType.rowTitle)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanMessageCard(
+    title: String,
+    body: String?,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val colors = Ledger.colors
+    Surface(
+        shape = LedgerShapes.card,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.rule),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LedgerSpace.lg),
+    ) {
+        Column(
+            modifier = Modifier.padding(LedgerSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        ) {
+            Text(title, style = LedgerType.rowTitle, color = colors.ink)
+            if (!body.isNullOrBlank()) {
+                Text(body, style = LedgerType.rowMeta, color = colors.inkMuted)
+            }
+            if (actionLabel != null && onAction != null) {
+                Button(
+                    onClick = onAction,
+                    shape = LedgerShapes.button,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                    modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Savings,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = goal.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${AppStrings.category(appLanguage)}: ${AppStrings.translateCategory(goal.category, appLanguage)} • ${AppStrings.target(appLanguage)}: ${goal.targetDate}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onEdit) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = AppStrings.edit(appLanguage),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = AppStrings.delete(appLanguage),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = AppStrings.collectedAmount(appLanguage, rubelFormat(currentBalance).replace(",00", "")),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = AppStrings.targetAmountGoal(appLanguage, rubelFormat(goal.targetAmount).replace(",00", "")),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progressFraction)
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = AppStrings.autoDetectBalance(appLanguage, progressPercent),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                val sisa = (goal.targetAmount - currentBalance).coerceAtLeast(0.0)
-                if (sisa > 0) {
-                    Text(
-                        text = AppStrings.remainingAmount(appLanguage, rubelFormat(sisa).replace(",00", "")),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
-                    )
-                } else {
-                    Text(
-                        text = AppStrings.goalAchieved(appLanguage),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = uangkuColors.incomeText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
+                    Text(actionLabel, style = LedgerType.rowTitle)
                 }
             }
         }
     }
 }
 
-private fun badgeIconFor(key: String): androidx.compose.ui.graphics.vector.ImageVector = when (key) {
-    "shield" -> Icons.Default.Shield
-    "target" -> Icons.Default.TrackChanges
-    "trophy" -> Icons.Default.EmojiEvents
-    "crown" -> Icons.Default.WorkspacePremium
-    else -> Icons.Default.Star
+@Composable
+private fun PlanBudgetCard(
+    language: String,
+    item: PlanBudgetItem,
+    money: MoneyFormat,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = Ledger.colors
+    val label = when (item.budget.category) {
+        "ALL" -> V3Strings.planBudgetMonthlyLabel(language)
+        "DAILY" -> V3Strings.planBudgetDailyLabel(language)
+        else -> AppStrings.translateCategory(item.budget.category, language)
+    }
+    val targetFraction = if (item.budget.limitAmount > 0.0) {
+        (item.spent / item.budget.limitAmount).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val progress by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = ledgerSpec(MotionPreset.Data),
+        label = "plan_budget_progress",
+    )
+    val barColor = if (item.exceeded) colors.stamp else colors.green
+    val statusText = if (item.exceeded) {
+        V3Strings.planBudgetOverText(
+            lang = language,
+            overBy = money.magnitude(item.spent - item.budget.limitAmount),
+            limit = money.magnitude(item.budget.limitAmount),
+            percent = item.percent,
+        )
+    } else {
+        V3Strings.planBudgetWithinText(
+            lang = language,
+            remaining = money.magnitude(item.remaining.coerceAtLeast(0.0)),
+            limit = money.magnitude(item.budget.limitAmount),
+            percent = item.percent,
+        )
+    }
+
+    Surface(
+        shape = LedgerShapes.card,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.rule),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LedgerSpace.lg)
+            .testTag("plan_budget_card_${item.budget.category}"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(LedgerSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LeaderLine(
+                    modifier = Modifier.weight(1f),
+                    leaderColor = colors.leader,
+                    title = {
+                        Text(
+                            text = label,
+                            style = LedgerType.rowTitle,
+                            color = colors.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    amount = {
+                        AmountText(
+                            amount = item.spent,
+                            kind = AmountKind.EXPENSE,
+                            money = money,
+                            style = LedgerType.amount,
+                        )
+                    },
+                )
+                IconButton(onClick = onEdit, modifier = Modifier.testTag("plan_edit_budget_${item.budget.category}")) {
+                    Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_budget_${item.budget.category}")) {
+                    Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            PlanDataProgressBar(fraction = progress, fillColor = barColor, trackColor = colors.cardPressed)
+
+            Text(
+                text = statusText,
+                style = LedgerType.rowMeta,
+                color = if (item.exceeded) colors.stamp else colors.inkMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlanSavingGoalCard(
+    language: String,
+    item: PlanSavingGoalItem,
+    money: MoneyFormat,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onCreateAccount: () -> Unit,
+    onDeposit: () -> Unit,
+    onWithdraw: () -> Unit,
+) {
+    val colors = Ledger.colors
+    val targetFraction = if (item.goal.targetAmount > 0.0) {
+        (item.collectedAmount / item.goal.targetAmount).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val progress by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = ledgerSpec(MotionPreset.Data),
+        label = "plan_goal_progress",
+    )
+
+    Surface(
+        shape = LedgerShapes.card,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.rule),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LedgerSpace.lg)
+            .testTag("plan_goal_card_${item.goal.id}"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(LedgerSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LeaderLine(
+                    modifier = Modifier.weight(1f),
+                    leaderColor = colors.leader,
+                    title = {
+                        Text(
+                            text = item.goal.title,
+                            style = LedgerType.rowTitle,
+                            color = colors.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    amount = {
+                        AmountText(
+                            amount = item.collectedAmount,
+                            kind = AmountKind.BALANCE,
+                            money = money,
+                            style = LedgerType.amount,
+                        )
+                    },
+                )
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_goal_${item.goal.id}")) {
+                    Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            PlanDataProgressBar(fraction = progress, fillColor = colors.green, trackColor = colors.cardPressed)
+
+            val accountNote = if (item.linkedAccount != null) {
+                V3Strings.planGoalLinkedAccount(language, item.linkedAccount.name)
+            } else {
+                V3Strings.planGoalLegacyNote(language)
+            }
+            val dateSuffix = item.goal.targetDate.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+            Text(
+                text = V3Strings.planGoalProgress(
+                    lang = language,
+                    saved = money.magnitude(item.collectedAmount),
+                    target = money.magnitude(item.goal.targetAmount),
+                    percent = item.percent,
+                ),
+                style = LedgerType.rowMeta,
+                color = colors.ink,
+            )
+            Text(
+                text = "$accountNote$dateSuffix",
+                style = LedgerType.rowMeta,
+                color = colors.inkMuted,
+            )
+
+            if (item.linkedAccount == null) {
+                OutlinedButton(
+                    onClick = onCreateAccount,
+                    shape = LedgerShapes.button,
+                    border = BorderStroke(1.dp, colors.rule),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.green),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = LedgerSpace.touchTarget)
+                        .testTag("plan_goal_create_account_${item.goal.id}"),
+                ) {
+                    Text(V3Strings.planGoalCreateAccount(language), style = LedgerType.rowTitle)
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                ) {
+                    Button(
+                        onClick = onDeposit,
+                        shape = LedgerShapes.button,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = LedgerSpace.touchTarget)
+                            .testTag("plan_goal_deposit_${item.goal.id}"),
+                    ) {
+                        Text(V3Strings.planGoalDeposit(language), style = LedgerType.rowTitle)
+                    }
+                    OutlinedButton(
+                        onClick = onWithdraw,
+                        shape = LedgerShapes.button,
+                        border = BorderStroke(1.dp, colors.rule),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.ink),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = LedgerSpace.touchTarget)
+                            .testTag("plan_goal_withdraw_${item.goal.id}"),
+                    ) {
+                        Text(V3Strings.planGoalWithdraw(language), style = LedgerType.rowTitle)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanRecurringBillCard(
+    language: String,
+    item: PlanRecurringBillItem,
+    money: MoneyFormat,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onPay: () -> Unit,
+) {
+    val colors = Ledger.colors
+    val cycleLabel = when {
+        item.bill.billingCycle.contains("minggu", ignoreCase = true) -> V3Strings.planBillCycleWeekly(language)
+        item.bill.billingCycle.contains("tahun", ignoreCase = true) -> V3Strings.planBillCycleYearly(language)
+        else -> V3Strings.planBillCycleMonthly(language)
+    }
+
+    Surface(
+        shape = LedgerShapes.card,
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.rule),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LedgerSpace.lg)
+            .testTag("plan_bill_card_${item.bill.id}"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(LedgerSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LeaderLine(
+                    modifier = Modifier.weight(1f),
+                    leaderColor = colors.leader,
+                    title = {
+                        Text(
+                            text = item.bill.title,
+                            style = LedgerType.rowTitle,
+                            color = colors.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    amount = {
+                        AmountText(
+                            amount = item.bill.amount,
+                            kind = AmountKind.EXPENSE,
+                            money = money,
+                            style = LedgerType.amount,
+                        )
+                    },
+                )
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_bill_${item.bill.id}")) {
+                    Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${item.bill.dueDate} · $cycleLabel · ${AppStrings.translateCategory(item.bill.category, language)}",
+                        style = LedgerType.rowMeta,
+                        color = colors.inkMuted,
+                    )
+                    if (item.isPaidThisCycle) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                        ) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.green, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = V3Strings.planBillPaidStatus(language),
+                                style = LedgerType.rowMeta,
+                                color = colors.green,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(LedgerSpace.sm))
+                if (item.isPaidThisCycle) {
+                    OutlinedButton(
+                        onClick = onPay,
+                        shape = LedgerShapes.button,
+                        border = BorderStroke(1.dp, colors.rule),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.ink),
+                        modifier = Modifier
+                            .heightIn(min = LedgerSpace.touchTarget)
+                            .testTag("plan_bill_pay_${item.bill.id}"),
+                    ) {
+                        Text(V3Strings.planBillPayAgain(language), style = LedgerType.rowMeta)
+                    }
+                } else {
+                    Button(
+                        onClick = onPay,
+                        shape = LedgerShapes.button,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                        modifier = Modifier
+                            .heightIn(min = LedgerSpace.touchTarget)
+                            .testTag("plan_bill_pay_${item.bill.id}"),
+                    ) {
+                        Text(V3Strings.planBillMarkPaid(language), style = LedgerType.rowTitle)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanDataProgressBar(
+    fraction: Float,
+    fillColor: Color,
+    trackColor: Color,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(trackColor),
+    ) {
+        if (fraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                    .height(6.dp)
+                    .background(fillColor),
+            )
+        }
+    }
 }

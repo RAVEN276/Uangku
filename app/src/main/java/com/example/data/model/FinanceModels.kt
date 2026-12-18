@@ -1,12 +1,35 @@
 package com.example.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/** Id rekening bawaan "Dompet". Transaksi dari v2 dan catatan tanpa rekening masuk ke sini. */
+const val DEFAULT_ACCOUNT_ID = 1
+
+object AccountType {
+    const val CASH = "CASH"
+    const val BANK = "BANK"
+    const val EWALLET = "EWALLET"
+}
+
+/** Tempat uang disimpan: dompet tunai, rekening bank, atau e-wallet. */
+@Entity(tableName = "accounts")
+data class Account(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val name: String,
+    val type: String, // AccountType.*
+    val providerKey: String? = null, // mis. "bca", "shopeepay"; dipakai mencocokkan notifikasi
+    val initialBalance: Double = 0.0,
+    @ColumnInfo(defaultValue = "0") val isArchived: Boolean = false,
+    @ColumnInfo(defaultValue = "1") val isConfirmed: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Entity(
     tableName = "transactions",
-    indices = [Index(value = ["timestamp"])]
+    indices = [Index(value = ["timestamp"]), Index(value = ["accountId"])]
 )
 data class Transaction(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -15,24 +38,63 @@ data class Transaction(
     val type: String, // "INCOME" or "EXPENSE"
     val category: String, // "Makanan", "Sewa", "Transportasi", "Gaji", "Investasi", "Belanja", "Koneksi Bank", "Lainnya"
     val timestamp: Long = System.currentTimeMillis(),
-    val bankSource: String? = null // e.g. "BCA Sandbox" if synced
+    val bankSource: String? = null, // nama sumber notifikasi, mis. "BCA"
+    @ColumnInfo(defaultValue = "1") val accountId: Int = DEFAULT_ACCOUNT_ID
 )
+
+/**
+ * Pemindahan dana antar-rekening milik sendiri (mis. ShopeePay ke BCA).
+ * Bukan pemasukan atau pengeluaran, jadi tidak masuk total pemasukan/pengeluaran.
+ * [fee] ditanggung rekening asal.
+ */
+@Entity(
+    tableName = "transfers",
+    indices = [Index(value = ["timestamp"]), Index(value = ["fromAccountId"]), Index(value = ["toAccountId"])]
+)
+data class Transfer(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val fromAccountId: Int,
+    val toAccountId: Int,
+    val amount: Double,
+    val fee: Double = 0.0,
+    val timestamp: Long = System.currentTimeMillis(),
+    val note: String = "",
+    val source: String = TransferSource.MANUAL
+)
+
+object TransferSource {
+    const val MANUAL = "MANUAL"
+    const val NOTIFICATION = "NOTIFICATION"
+}
+
+/**
+ * Notifikasi yang belum bisa dipastikan jenisnya. Menunggu konfirmasi pengguna
+ * supaya tidak mengotori laporan dan tidak hilang diam-diam.
+ */
+@Entity(tableName = "pending_events", indices = [Index(value = ["postTime"])])
+data class PendingEvent(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val packageName: String,
+    val title: String,
+    val body: String,
+    val postTime: Long,
+    val suggestedKind: String? = null, // INCOME / EXPENSE / TRANSFER; null = tidak ada saran
+    val suggestedAmount: Double? = null,
+    val confidence: Int = 0, // 0-100
+    val status: String = PendingStatus.OPEN
+)
+
+object PendingStatus {
+    const val OPEN = "OPEN"
+    const val CONFIRMED = "CONFIRMED"
+    const val DISMISSED = "DISMISSED"
+}
 
 @Entity(tableName = "budgets")
 data class Budget(
     @PrimaryKey val category: String, // "ALL" or specific categories
     val limitAmount: Double,
     val alertThresholdPercent: Int = 80 // alert trigger percentage (e.g. 80%)
-)
-
-@Entity(tableName = "bank_connections")
-data class BankConnection(
-    @PrimaryKey val bankId: String, // e.g., "bca", "mandiri", "bni", "bri"
-    val bankName: String, // e.g., "BCA", "Bank Mandiri"
-    val accountNumber: String,
-    val balance: Double,
-    val isConnected: Boolean = false,
-    val lastSyncTime: Long = 0
 )
 
 @Entity(tableName = "saving_goals")
@@ -67,25 +129,3 @@ fun Transaction.getCleanTitle(): String {
         .replace(" (ShopeePay)", "")
         .replace(" (Bank Notifikasi)", "")
 }
-
-data class SavingChallenge(
-    val id: String,
-    val title: String,
-    val description: String,
-    val targetAmount: Double,
-    val amountPerCheckIn: Double,
-    val currentProgress: Int, // Jumlah check-in yang selesai
-    val targetProgress: Int,  // Target jumlah check-in (misal 10)
-    val scheduleText: String, // misal "Setiap hari Jumat"
-    val status: String = "ACTIVE" // "ACTIVE", "COMPLETED"
-)
-
-data class VirtualBadge(
-    val id: String,
-    val name: String,
-    val description: String,
-    val icon: String, // kunci ikon: "shield", "target", "trophy", "crown", "star" (dipetakan ke ikon Material di UI)
-    val isUnlocked: Boolean = false,
-    val unlockProgressText: String = ""
-)
-

@@ -9,20 +9,15 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 // Bundled local font families (offline-safe, high legibility for numeric & financial UI)
+// Kedua berkas font hanya satu bobot (bukan variable font). Dideklarasikan sebagai Normal saja
+// supaya Compose membuat tebal sintetis untuk SemiBold dan Bold. Bila bobot asli ditambahkan
+// kelak, daftarkan di sini satu per satu.
 val DisplayFontFamily = FontFamily(
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Normal),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Medium),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.SemiBold),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Bold),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.ExtraBold),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Black)
+    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Normal)
 )
 
 val BodyFontFamily = FontFamily(
-    Font(resId = R.font.inter, weight = FontWeight.Normal),
-    Font(resId = R.font.inter, weight = FontWeight.Medium),
-    Font(resId = R.font.inter, weight = FontWeight.SemiBold),
-    Font(resId = R.font.inter, weight = FontWeight.Bold)
+    Font(resId = R.font.inter, weight = FontWeight.Normal)
 )
 
 // Backwards-compatible alias for any callers referencing GoogleSansFontFamily

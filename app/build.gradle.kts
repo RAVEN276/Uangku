@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.uangku.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 225
-    versionName = "2.2.5"
+    versionCode = 300
+    versionName = "3.0.0-dev"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -36,10 +36,15 @@ android {
     }
   }
 
+  androidResources {
+    localeFilters += listOf("en", "id", "in")
+  }
+
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }
@@ -83,7 +88,7 @@ dependencies {
   // implementation(libs.androidx.camera.view)
   implementation(libs.mlkit.text.recognition)
   implementation(libs.androidx.compose.material.icons.core)
-  implementation(libs.androidx.compose.material.icons.extended)
+  // implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   // implementation(libs.androidx.compose.ui.text.google.fonts)

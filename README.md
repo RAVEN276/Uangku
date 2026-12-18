@@ -3,155 +3,172 @@
   <img src="https://raw.githubusercontent.com/google/material-design-icons/master/png/action/account_balance_wallet/materialicons/48dp/2x/baseline_account_balance_wallet_black_48dp.png" width="96" height="96" alt="Uangku Logo" />
 
   # Uangku: Personal Finance Manager for Android
-  ### Offline-First Expense Tracking, Bank Notification Parsing, and On-Device Forecasting
+  ### Offline-first multi-account ledger with notification review, receipt OCR, and on-device forecasting
 
-  [![Version](https://img.shields.io/badge/version-2.2.5-156A46.svg?style=for-the-badge)](https://github.com)
+  [![Version](https://img.shields.io/badge/version-3.0.0--dev-156A46.svg?style=for-the-badge)](https://github.com/RAVEN276/Uangku)
   [![Platform](https://img.shields.io/badge/platform-Android_7.0+-blue.svg?style=for-the-badge)](https://developer.android.com)
   [![Architecture](https://img.shields.io/badge/architecture-MVVM_%2B_Compose-slate.svg?style=for-the-badge)](https://developer.android.com/jetpack/compose)
-  [![Privacy](https://img.shields.io/badge/privacy-Offline_First-2E7D32.svg?style=for-the-badge)](https://developer.android.com)
-
-  <p align="center">
-    <b>Uangku</b> is an offline-first Android personal finance app built with Jetpack Compose and Material 3. All transaction logs, budgets, savings goals, receipt OCR scans, bank notification parsing, and spending forecasts stay on your device without cloud accounts or external tracking.
-  </p>
 </div>
 
 ---
 
-## Overview
+## Status of version 3.0
 
-Uangku helps you track daily cashflow without manual spreadsheets or third-party cloud servers. Every record is stored locally in Room, and every analytical calculation runs on your phone.
+Version 3.0 (`3.0.0-dev`, `versionCode 300`) is a complete rewrite in the cash-book ledger design direction (`DESIGN.md`, `docs/v3-alur.md`). All seven build stages and the size/performance optimization pass are complete on the codebase.
 
-With Uangku, you can:
-- Log expenses and income directly from the dashboard or transaction header, or extract totals from paper receipts via Google ML Kit OCR.
-- Capture real-time transactions automatically from official Indonesian banking and e-wallet notifications using a strict allowlist and duplicate filter.
-- Track active monthly totals, compare 4-month income and spending history, and monitor category and daily budget thresholds.
-- Review 7-day expenditure forecasts and a 0–100 Financial Health Score generated locally using Holt's Double Exponential Smoothing.
-- Export multi-page PDF financial statements, CSV spreadsheets, and full JSON backups directly to device storage.
+| Area | State |
+| :--- | :--- |
+| Data model v3 and Room schema v4 (`accounts`, `transfers`, `pending_events`, `isConfirmed`) | Done, migrations 2 to 3 and 3 to 4 tested |
+| Design tokens (light and dark), `AmountText`, `LedgerRow`, `LedgerDatePicker`, `LedgerIcons` | Done, covered by contrast, motion, and screenshot tests |
+| Onboarding (3-step flow), PIN/biometric lock screen, device-language sync | Done, covered by unit and Robolectric tests |
+| Beranda, Catat sheet (expense, income, transfer), and Buku (day groups, search, filter, edit, delete with Undo) | Done, covered by unit and Robolectric tests |
+| Dompet (accounts, unconfirmed badge, negative balance warning, balance reconciliation, manual transfers) | Done, covered by unit and Robolectric tests |
+| Perlu dicek (`ReviewScreen`) and 3-way notification decision engine + `TransferMatcher` | Done, covered by unit and Robolectric tests |
+| Rencana (budgets, savings goals, recurring bills with local reminders), Laporan, Pengaturan | Done, covered by unit and Robolectric tests |
+| Receipt OCR scanner (updated v3 UI, bundled offline ML Kit model) | Done, covered by unit and Robolectric tests |
+| Legacy v2 cleanup (removed challenges, badges, and unused v2 screens) | Done |
+| APK size and runtime optimization (`LedgerIcons`, `localeFilters`, R8 release config, `flowOn(Dispatchers.Default)`) | Done; debug APK verified |
+| Signed release AAB build, real device/emulator QA, TalkBack, Remove Animations, live bank notification test | Not yet run |
 
----
+## What Uangku does
 
-## Key Features
+Uangku keeps a cash ledger on your phone. Records are stored locally in Room, and every calculation runs on the device. The app contains no network code and explicitly removes the `INTERNET` permission from the merged manifest.
 
-### 1. Monthly Tracking and 4-Month Comparative Analysis
-- Income and expense totals on the dashboard automatically recalculate for the active calendar month and reset cleanly when a new month starts.
-- Tapping the income or expense summary card opens a 4-month breakdown showing accumulated totals, monthly averages, peak months, dominant categories, and interactive bar charts.
+- Records income and expense manually, from receipt photos (bundled on-device ML Kit OCR), or from bank and e-wallet notifications.
+- Keeps a separate balance per account (cash, bank, e-wallet) and a total across confirmed, non-archived accounts.
+- Treats a move between your own accounts (for example ShopeePay to BCA) as a transfer rather than an expense plus an income, charging any fee to the sender.
+- Routes uncertain notifications to **Perlu dicek** (`pending_events`), matches likely own-account transfers within a 5-minute window (up to Rp10.000 fee difference), and keeps dismissed notifications recoverable for 7 days.
+- Automatically creates an unconfirmed account when a new bank or e-wallet app sends a notification, excluding it from the total balance until you confirm it.
+- Allows negative balances without blocking entries and shows a plain text warning.
+- Uses Material date pickers instead of raw text fields for dates, with contextual notification scheduling where applicable.
+- Tracks monthly totals, category budgets, savings targets, and recurring bills with local reminders.
+- Projects the next 7 days of spending with Holt's Double Exponential Smoothing and computes a 0 to 100 health score locally.
+- Exports multi-page PDF statements, CSV, and JSON backups (format 2, backward compatible with format 1).
+- Follows the device language by default (**Follow device** / **Ikuti perangkat**), with manual override for Bahasa Indonesia and English.
 
-### 2. Automatic Bank and E-Wallet Notification Reader
-- Listens exclusively to an allowlist of official Indonesian bank and e-wallet apps: BCA (myBCA, BCA mobile), Mandiri (Livin'), BNI (Mobile, wondr), BRI (BRImo), BSI, CIMB Niaga, Bank Jago, SeaBank, blu by BCA, Neobank, Jenius, Allo Bank, Permata, Danamon, OCBC, Bank Mega, GoPay, OVO, DANA, ShopeePay, and LinkAja.
-- Ignores ongoing/background system notifications, stale notifications, OTP/security alerts, promotional messages, and balance-only notices.
-- Requires explicit currency markers and transaction action keywords before recording, with a 120-second semantic fingerprint window to prevent duplicate entries.
-- Shows live notification access status in Settings so you can grant or revoke permission at any time.
+## Design direction for 3.0
 
-### 3. On-Device Receipt OCR Scanner
-- Powered by Google ML Kit Text Recognition, the scanner reads store receipts from your camera or gallery and extracts total amounts and suggested categories without uploading images.
+The UI follows a cash-book ledger layout: dotted leaders join descriptions to right-aligned tabular numerals, and the palette uses paper, ink, and one green accent with a stamp red reserved for warnings and over-budget states. Read `DESIGN.md` for palette, typography, radii, and motion springs, and `docs/v3-alur.md` for screen flows.
 
-### 4. Swipe Gestures and Two-Step Delete Guard
-- In Transaction History, swipe right on any item to open the edit sheet, or swipe left to open a confirmation dialog before deleting a record from the database.
-- Primary actions such as adding a transaction, scanning receipts, setting budgets, and creating savings targets sit in the screen headers and dashboard cards so floating buttons never cover transaction amounts.
+Key owner decisions:
 
-### 5. Matte Slate & Editorial Forest Green Theme (Material 3 Expressive)
-- Uses a solid matte Neutral Slate and Editorial Forest Green palette (`#156A46` in light mode, `#56C292` in dark mode) with rounded Bento surfaces (`32.dp`) and high-contrast text across light and dark modes.
-- Supports Material You Dynamic Color on Android 12+ while keeping cards and surfaces clean matte slate for legibility.
-- Adapts navigation between an opaque floating bottom dock on compact phones and a side navigation rail on wide screens and tablets.
-- Displays time-of-day greetings (`Pagi/Siang/Sore/Malam` or `Morning/Afternoon/Evening`) from the device clock without requiring location permissions.
+- Indonesian copy is formal and addresses the user as **Anda**.
+- Savings challenges and badges from v2 are removed; historical `INCOME` rows created in v2 are left untouched.
+- Accounts discovered from notifications are created automatically as unconfirmed until the user approves them.
+- Bento cards, decorative glass, and 32.dp rounding from v2 are retired.
+- Destructive actions offer a short Undo (**Batalkan**) window instead of blocking confirmation dialogs.
 
-### 6. Bilingual Interface (ID & EN) and Dual Currency (IDR / USD)
-- Switch between Bahasa Indonesia and English or between Indonesian Rupiah (`Rp`) and US Dollar (`$`) from Settings.
-- Configure a custom benchmark exchange rate so dashboard cards, transaction lists, budgets, forecasts, and exported reports update immediately.
+## Key features
 
-### 7. Multi-Page PDF Statements, CSV, and JSON Backup
-- Generates formatted multi-page PDF reports containing portfolio balances, savings rate, cashflow trend bar charts, category donut charts, and a paginated transaction ledger.
-- Supports JSON backup export (transactions, budgets, savings goals, recurring bills) and restore from a backup file, plus Excel-ready CSV export. Restoring replaces current records after a confirmation prompt; the PIN and preferences are not part of the backup.
+### Bank and e-wallet notification reader
+- Reads only an allowlist of Indonesian bank and e-wallet apps: BCA (myBCA, BCA mobile), Mandiri (Livin'), BNI (Mobile, wondr), BRI (BRImo), BSI, CIMB Niaga, Bank Jago, SeaBank, blu by BCA, Neobank, Jenius, Allo Bank, Permata, Danamon, OCBC, Bank Mega, GoPay, OVO, DANA, ShopeePay, and LinkAja.
+- Classifies incoming alerts into three outcomes: auto-record, **Perlu dicek** (needs review), or dismiss (OTP, promotions, balance-only notices).
+- Matches outgoing and incoming alerts as transfers with `TransferMatcher` and deduplicates repeated events.
+- Keeps dismissed alerts recoverable for 7 days.
 
-### 8. On-Device ML Financial Intelligence
-- Uses Holt's Double Exponential Smoothing to project 7-day spending trajectories from weighted historical patterns.
-- Computes a Financial Health Score (0–100) based on cash reserve ratio, savings rate, and budget adherence, alongside local anomaly alerts for unusual spending spikes.
+### Receipt OCR
+Google ML Kit Text Recognition runs completely offline using the bundled model. Receipt images are never uploaded.
 
-### 9. PIN and Biometric Lock
-- Protects app access with a 4-digit PIN and AndroidX Biometric hardware authentication.
-- The PIN is stored as a salted PBKDF2 hash, never as plain text. Five wrong attempts trigger a lockout that grows from 30 seconds up to 15 minutes.
+### Budgets, savings targets, and recurring bills
+Category and daily budgets with numeric remaining indicators, savings targets, and recurring bill reminders with local notifications.
 
----
+### Reports and forecasting
+Monthly breakdown, 4-month comparisons, dominant categories, 7-day local forecast (Holt's Double Exponential Smoothing), and 0 to 100 health score. Transfers are excluded from income and expense totals.
 
-## Data Integrity and Upgrade Safety
+### Export and backup
+- Multi-page PDF statements, Excel-ready CSV, and JSON backup (format 2 with accounts, transfers, and `accountId`; format 1 backups still restore).
+- JSON restore validates the whole file before replacing data in a single database transaction. PIN and preferences are not included in backups.
 
-- Room database migrations are configured without destructive wipes on normal upgrades (`fallbackToDestructiveMigrationOnDowngrade`), preserving transactions, custom categories, monthly budgets, and savings goals across updates.
-- All financial data remains offline on your device unless you manually export and share a backup file.
+### PIN and biometric lock
+- 4-digit PIN stored as a salted PBKDF2 hash, plus AndroidX Biometric.
+- Five wrong attempts start a lockout of 30 seconds that doubles up to 15 minutes.
+- The lock protects access to the app UI. It does not encrypt the database file.
 
----
+### Language and currency
+Follows device locale by default (Bahasa Indonesia or English) with manual selection in Settings. Supports Rupiah (IDR) and US Dollar (USD) with a configurable benchmark rate.
 
-## Technical Specifications
+## Privacy and data
+
+- Records stay in the app's private storage on your device. Nothing is uploaded.
+- The Room database is **not encrypted**. The PIN lock only guards the screen.
+- Android Auto Backup is disabled (`allowBackup="false"`). Moving to a new device requires exporting and restoring a JSON backup.
+- No `INTERNET` permission is declared in the merged manifest (`tools:node="remove"`).
+
+## Size and performance notes
+
+Optimizations applied in 3.0.0-dev:
+
+- Replaced `material-icons-extended` with 19 lazy-cached vector icons in `LedgerIcons.kt`, and removed unused v2 screens (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`).
+- Added `localeFilters += listOf("en", "id", "in")`, reducing `resources.arsc` from `0.82 MB` to `0.16 MB`.
+- Enabled R8 minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) for `release` builds with keep rules in `app/proguard-rules.pro`.
+- Moved derived flow calculations (`currentMonthIncome`, `currentMonthExpense`, `accountBalances`, `mlInsights`) off the main thread via `flowOn(Dispatchers.Default)` and reused `Calendar` instances during filtering.
+
+Measured universal **debug** APK comparison:
+
+| Metric | Before | After |
+| :--- | :--- | :--- |
+| APK file size on disk | `61 MB` | `59.78 MB` |
+| Total compressed payload | `59.76 MB` | `52.26 MB` (`-7.50 MB`) |
+| Total uncompressed payload | `102.81 MB` | `71.25 MB` (`-31.56 MB`, `-30.7%`) |
+| `classes.dex` (compressed / uncompressed) | `9.93 MB` / `39.65 MB` | `6.27 MB` / `16.50 MB` |
+| `resources.arsc` | `0.82 MB` | `0.16 MB` |
+
+The remaining bulk in the universal debug APK comes from the bundled offline ML Kit OCR native library (`libmlkit_google_ocr_pipeline.so`, `39.17 MB` across 4 ABIs: `x86_64`, `x86`, `arm64-v8a`, `armeabi-v7a`). It is kept bundled so receipt scanning stays 100% offline without network permission. When distributing a **release Android App Bundle (AAB)**, Google Play delivers only one ABI per device (about `10.55 MB` for `arm64-v8a`, `6.47 MB` for `armeabi-v7a`).
+
+## Technical specifications
 
 | Component | Stack |
 | :--- | :--- |
-| Language | Kotlin 2.2.10 (Coroutines & Flow) |
-| UI Framework | Jetpack Compose (BOM 2024.09.00, Material 3) |
-| Architecture | MVVM + Repository Pattern + `StateFlow` |
-| Local Storage | Room 2.7.0 (with KSP) & SharedPreferences |
-| Vision & ML | Google ML Kit Text Recognition (`16.0.1`) & On-Device Holt's Smoother |
-| Security | AndroidX Biometric (`1.1.0`) & salted PBKDF2 PIN hash with attempt lockout |
-| Testing | JUnit, Kotlin Coroutines Test, Robolectric (`4.16.1`), Roborazzi (`1.59.0`) |
-| Android SDK | Compile SDK 36.1 / Target SDK 36 / Minimum SDK 24 (Android 7.0+) |
+| Language | Kotlin 2.2.10 (Coroutines and Flow) |
+| UI | Jetpack Compose (BOM 2024.09.00), Material 3 |
+| Architecture | MVVM, Repository, `StateFlow` |
+| Storage | Room 2.7.0 (KSP, schema exported to `app/schemas`, database version 4) and SharedPreferences |
+| Vision | Google ML Kit Text Recognition 16.0.1 (bundled offline model) |
+| Security | AndroidX Biometric 1.1.0, salted PBKDF2 PIN hash with lockout |
+| Testing | JUnit 4.13.2, Kotlin Coroutines Test 1.10.2, Robolectric 4.16.1, Roborazzi 1.59.0 |
+| Build | AGP 9.1.1, Gradle 9.9, JDK 21 |
+| Android | Compile SDK 36.1, target SDK 36, minimum SDK 24 (Android 7.0) |
 
----
+## Build and verification
 
-## Build and Verification
-
-Requirements:
-- Android Studio Ladybug / Koala or newer
-- JDK 17+
-- Android SDK 36
+Requirements: JDK 21, Android SDK 36.1, and `debug.keystore` in the project root for debug signing. For signed release builds, set `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` environment variables (defaults to `my-upload-key.jks` at the project root).
 
 ```bash
-# Compile Kotlin sources
-gradle :app:compileDebugKotlin
-
-# Run local JVM and Robolectric unit tests
-gradle :app:testDebugUnitTest
-
-# Build Debug APK
-gradle :app:assembleDebug
+./gradlew :app:compileDebugKotlin     # compile
+./gradlew :app:testDebugUnitTest      # unit and Robolectric tests
+./gradlew :app:assembleDebug          # universal debug APK
+./gradlew :app:bundleRelease          # release AAB (requires release keystore)
 ```
 
----
+Last verified run: `./gradlew :app:assembleDebug` succeeded and **153 / 153** unit and Robolectric tests passed (0 failures, 0 errors, 0 skipped), covering migrations, balances, notification classification, contrast, motion, date pickers, receipt scanner, language resolution, and all v3 screens.
+
+Not yet verified in this build environment: signed release AAB (R8 output and per-ABI size), real device/emulator rendering and performance, TalkBack, system *Remove animations* toggle, and live bank notification delivery.
 
 ## Changelog
 
-### Unreleased
+### 3.0.0-dev (current)
 
-**Fixes**
-- Added JSON backup export and restore in Settings (the screen strings existed but the feature did not). Restore validates the whole file first and replaces data in a single database transaction, so a broken file changes nothing.
-- Removed the simulated "connect bank" flow that injected fake balances and sample transactions into the real balance. A one-time cleanup deletes leftover `... Sandbox` transactions and bank connection rows from earlier installs.
-- PIN is now stored as a salted PBKDF2 hash instead of plain text, the `1234` fallback is gone, and the PIN is no longer shown in Settings or toasts. Existing plain-text PINs migrate on first launch. Where the lock was on but no PIN had ever been chosen, the lock is switched off so nobody is locked out; set a new PIN in Settings.
-- Added a growing lockout after repeated wrong PINs. Removed the unused `triggerBiometricUnlock` stub that unlocked the app after a fixed delay without any check.
-- Removed the `INTERNET` permission from the merged manifest. The app has no network code and OCR uses the bundled ML Kit model.
-- Turning the PIN lock on in Settings now asks for a PIN first.
-- Corrected text that called local storage "encrypted"; the database is app-private but not encrypted.
-- Badge icons use Material icons instead of emoji.
-- `versionName` and `versionCode` now match the README (2.2.5 / 225). Room now exports its schema to `app/schemas`.
+- Complete v3 cash-book UI across Beranda, Catat, Buku, Dompet, Perlu dicek, Rencana, Laporan, Pengaturan, Onboarding, Lock screen, and Receipt OCR scanner.
+- Room database version 4 with `MIGRATION_3_4` adding `isConfirmed` on `accounts`. Unconfirmed notification-created accounts are excluded from total balance until confirmed.
+- Added 3-way notification classifier (`NotificationDecisionEngine`), `TransferMatcher` (5-minute window, up to Rp10.000 fee difference), `ReviewScreen` (**Perlu dicek**), and 7-day recoverable dismissed alerts.
+- Added device default language support (`AppLanguage.MODE_SYSTEM`, **Follow device** / **Ikuti perangkat**) and Material date pickers across date inputs.
+- Removed legacy v2 saving challenges and badges (preserving historical transaction rows) and deleted unused v2 screens (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`).
+- Optimized APK size and runtime: replaced `material-icons-extended` with `LedgerIcons.kt`, added `localeFilters` (`en`, `id`, `in`), enabled R8 minification and resource shrinking for `release`, and moved heavy derived Flow computations to `Dispatchers.Default`.
+- Reached 153 passing unit and Robolectric tests.
 
-### v2.2.5 (November 2026)
+### Earlier v3 foundation work
 
-**UI & Theme Overhaul**
-- Replaced high-saturation gradients and bright fills with a solid matte Neutral Slate and Editorial Forest Green palette (`#156A46` light primary, `#56C292` dark primary, `#F6F8F7` light canvas, `#0F1315` dark canvas).
-- Kept cards, containers, and surface borders clean matte slate even when Material You Dynamic Color is enabled, preventing tinted washout on dashboard, budget, and transaction cards.
-- Fixed dark-mode and light-mode typography contrast across Budget cards, modal dialogs, AI insight cards, and transaction lists by enforcing explicit `onSurface` and semantic container colors and wrapping the root layout in `Surface`.
+- Data model v3 (`accounts`, `transfers`, `pending_events`, `accountId` on transactions, default "Dompet" account) and `MIGRATION_2_3`.
+- Backup format 2 with backward-compatible restore of format 1.
+- Rewritten `AGENTS.md`, `DESIGN.md`, and `docs/v3-alur.md`.
+- Disabled Android Auto Backup (`allowBackup="false"`), removed `INTERNET` permission, migrated PIN storage to salted PBKDF2 hash with progressive lockout, and removed simulated bank connection data.
 
-**Navigation & Action Ergonomics**
-- Removed floating bottom-right `+` and speed-dial buttons (`LockerSpeedDialMenu`) from Dashboard, Transactions, and Budgets so action buttons no longer cover transaction amounts at the bottom of the screen.
-- Moved primary creation actions (`+ Catat`, `Pindai Nota`, `Atur Batas`, `Target Baru`) into the screen headers and dashboard cards.
-- Added an Expense/Income `ExpressiveSegmentedSelector` directly inside Quick Add and Add Transaction modals.
+### 2.2.5 (November 2026)
 
-**Bug Fixes & Stability**
-- Fixed intermittent swipe-to-delete and swipe-to-edit failures in Transaction History (`TransactionsScreen`) by keying swipe containers with `key(tx.id)`, tuning `positionalThreshold` to `0.28f`, keeping callback state current via `rememberUpdatedState`, and snapping swipe rows back to `Settled` after triggering an action.
-- Hardened `MyNotificationListenerService` with an official bank and e-wallet package allowlist, ongoing/stale notification filtering, OTP/promo/balance-notice blacklists, strict currency regexes, and 120-second semantic deduplication to prevent phantom expense or income entries.
-- Corrected `README.md` feature numbering, updated build and dependency specs, and aligned documentation with the current UI.
+- Matte slate and forest green theme, solid surfaces, and corrected light and dark contrast.
+- Removed floating action buttons so they no longer cover amounts.
+- Hardened notification listener allowlist, filtering, and 120-second deduplication.
 
-### v2.2.0
-- Added on-device ML spending forecasts (Holt's Double Exponential Smoothing), 4-month comparative charts, multi-page PDF financial statements, bilingual (`ID`/`EN`) and dual-currency (`IDR`/`USD`) switching, and two-step delete confirmation.
+### 2.2.0
 
----
-
-<div align="center">
-  <sub>Uangku &copy; 2026. Offline-first personal finance tracking for Android.</sub>
-</div>
+- On-device spending forecasts, 4-month comparison charts, PDF statements, Indonesian and English, Rupiah and Dollar, and two-step delete confirmation.

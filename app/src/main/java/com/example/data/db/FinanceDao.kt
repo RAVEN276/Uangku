@@ -6,7 +6,9 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.example.data.model.BankConnection
+import com.example.data.model.Account
+import com.example.data.model.PendingEvent
+import com.example.data.model.Transfer
 import com.example.data.model.Budget
 import com.example.data.model.Transaction
 import com.example.data.model.SavingGoal
@@ -28,6 +30,9 @@ interface FinanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: Transaction)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransactionReturningId(transaction: Transaction): Long
 
     @Delete
     suspend fun deleteTransaction(transaction: Transaction)
@@ -58,21 +63,59 @@ interface FinanceDao {
     @Query("DELETE FROM budgets")
     suspend fun clearBudgets()
 
-    // --- Bank Connections ---
-    @Query("SELECT * FROM bank_connections")
-    fun getAllBankConnections(): Flow<List<BankConnection>>
+    // --- Accounts ---
+    @Query("SELECT * FROM accounts ORDER BY id")
+    fun getAllAccounts(): Flow<List<Account>>
 
-    @Query("SELECT * FROM bank_connections WHERE bankId = :bankId LIMIT 1")
-    suspend fun getBankConnectionById(bankId: String): BankConnection?
+    @Query("SELECT * FROM accounts ORDER BY id")
+    suspend fun getAllAccountsList(): List<Account>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertBankConnection(connection: BankConnection)
+    suspend fun insertAccount(account: Account): Long
 
     @Update
-    suspend fun updateBankConnection(connection: BankConnection)
+    suspend fun updateAccount(account: Account)
 
-    @Query("DELETE FROM bank_connections")
-    suspend fun clearBankConnections()
+    @Query("DELETE FROM accounts")
+    suspend fun clearAllAccounts()
+
+    // --- Transfers ---
+    @Query("SELECT * FROM transfers ORDER BY timestamp DESC")
+    fun getAllTransfers(): Flow<List<Transfer>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransfer(transfer: Transfer)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransferReturningId(transfer: Transfer): Long
+
+    @Delete
+    suspend fun deleteTransfer(transfer: Transfer)
+
+    @Query("DELETE FROM transfers")
+    suspend fun clearAllTransfers()
+
+    // --- Pending notification events ---
+    @Query("SELECT * FROM pending_events WHERE status = 'OPEN' ORDER BY postTime DESC")
+    fun getOpenPendingEvents(): Flow<List<PendingEvent>>
+
+    @Query("SELECT * FROM pending_events WHERE status = 'OPEN' ORDER BY postTime DESC")
+    suspend fun getOpenPendingEventsList(): List<PendingEvent>
+
+    @Query("SELECT * FROM pending_events WHERE status = 'DISMISSED' ORDER BY postTime DESC")
+    fun getDismissedPendingEvents(): Flow<List<PendingEvent>>
+
+    @Query("DELETE FROM pending_events WHERE status = 'DISMISSED' AND postTime < :cutoffTime")
+    suspend fun deleteExpiredDismissedPendingEvents(cutoffTime: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPendingEvent(event: PendingEvent): Long
+
+    @Update
+    suspend fun updatePendingEvent(event: PendingEvent)
+
+    @Query("DELETE FROM pending_events")
+    suspend fun clearAllPendingEvents()
 
     // --- Saving Goals ---
     @Query("SELECT * FROM saving_goals")
@@ -80,6 +123,9 @@ interface FinanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSavingGoal(goal: SavingGoal)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSavingGoalReturningId(goal: SavingGoal): Long
 
     @Update
     suspend fun updateSavingGoal(goal: SavingGoal)
@@ -96,6 +142,9 @@ interface FinanceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecurringBill(bill: RecurringBill)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecurringBillReturningId(bill: RecurringBill): Long
 
     @Update
     suspend fun updateRecurringBill(bill: RecurringBill)

@@ -200,7 +200,7 @@ object ReceiptOcrScanner {
         val (totalAmount, extractedItems) = extractAmountsAndItems(rawLines)
 
         // 3. Extract Date
-        val dateFormatted = extractDate(rawText) ?: SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date())
+        val dateFormatted = extractDate(rawText) ?: SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")).format(Date())
 
         // 4. Determine Best Category
         val category = determineCategory(merchant, extractedItems, rawText, userHistory)

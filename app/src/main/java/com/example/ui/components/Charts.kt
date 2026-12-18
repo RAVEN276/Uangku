@@ -74,7 +74,7 @@ fun formatChartCurrency(amount: Double, formatAmount: ((Double) -> String)? = nu
         val f = NumberFormat.getCurrencyInstance(Locale.US)
         f.format(amount)
     } else {
-        val f = NumberFormat.getCurrencyInstance(Locale("id", "ID")).apply { maximumFractionDigits = 0 }
+        val f = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID")).apply { maximumFractionDigits = 0 }
         f.format(amount).replace(",00", "")
     }
 }
@@ -105,7 +105,7 @@ fun MonthlyBarComparisonChart(
     isUsd: Boolean = false
 ) {
     val monthlyDataList = remember(transactions) {
-        val sdf = SimpleDateFormat("MMM", Locale("id", "ID"))
+        val sdf = SimpleDateFormat("MMM", Locale.forLanguageTag("id-ID"))
         val list = mutableListOf<MonthlyData>()
         
         for (i in 4 downTo 0) {
@@ -772,7 +772,7 @@ fun TransactionWeeklyTrendLineChart(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(Date(selectedTx.timestamp))} • ${selectedTx.category}",
+                            text = "${SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date(selectedTx.timestamp))} • ${selectedTx.category}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -988,7 +988,7 @@ fun TransactionWeeklyTrendLineChart(
                     ) {
                         lastSevenTxs.forEachIndexed { index, tx ->
                             val xFraction = if (pointCount > 1) index.toFloat() / (pointCount - 1) else 0.5f
-                            val dateLabel = SimpleDateFormat("dd/MM", Locale("id", "ID")).format(Date(tx.timestamp))
+                            val dateLabel = SimpleDateFormat("dd/MM", Locale.forLanguageTag("id-ID")).format(Date(tx.timestamp))
                             val isSelected = selectedIndex == index
                             Box(
                                 modifier = Modifier

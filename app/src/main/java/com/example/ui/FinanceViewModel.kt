@@ -8,12 +8,19 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.db.AppDatabase
+import com.example.data.model.Account
+import com.example.data.model.AccountType
 import com.example.data.model.Budget
+import com.example.data.model.DEFAULT_ACCOUNT_ID
+import com.example.data.model.PendingEvent
+import com.example.data.model.Transfer
+import com.example.domain.AccountBalances
 import com.example.data.model.Transaction
 import com.example.data.model.SavingGoal
 import com.example.data.model.RecurringBill
 import com.example.data.model.getCleanTitle
 import com.example.data.repository.FinanceRepository
+import com.example.ui.util.AppLanguage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import android.content.ContentValues
@@ -52,7 +60,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val BACKUP_APP_ID = "uangku"
-private const val BACKUP_VERSION = 1
+private const val BACKUP_VERSION = 2 // 1 = v2 app (tanpa rekening/transfer), masih bisa dipulihkan
 private const val MAX_BACKUP_BYTES = 20 * 1024 * 1024
 
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
@@ -65,6 +73,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val allBudgets: StateFlow<List<Budget>>
     val allSavingGoals: StateFlow<List<SavingGoal>>
     val allRecurringBills: StateFlow<List<RecurringBill>>
+    val allAccounts: StateFlow<List<Account>>
+    val allTransfers: StateFlow<List<Transfer>>
+    val pendingEvents: StateFlow<List<PendingEvent>>
+    /** Saldo per id rekening. */
+    val accountBalances: StateFlow<Map<Int, Double>>
 
     private val prefs = application.getSharedPreferences("uangku_prefs", Context.MODE_PRIVATE)
 
@@ -100,7 +113,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamic_color_enabled", false))
     val dynamicColor = _dynamicColor.asStateFlow()
 
-    private val _appLanguage = MutableStateFlow(prefs.getString("app_language", "id") ?: "id")
+    private val _languageMode = MutableStateFlow(
+        AppLanguage.normalizeMode(prefs.getString(AppLanguage.PREF_KEY, AppLanguage.MODE_SYSTEM))
+    )
+    val languageMode = _languageMode.asStateFlow()
+
+    private val _appLanguage = MutableStateFlow(AppLanguage.resolve(prefs, application))
     val appLanguage = _appLanguage.asStateFlow()
 
     private val _bankNotificationEnabled = MutableStateFlow(prefs.getBoolean("bank_notification_enabled", false))
@@ -148,6 +166,24 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             initialValue = emptyList()
         )
 
+        allAccounts = repository.allAccounts.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        allTransfers = repository.allTransfers.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        pendingEvents = repository.openPendingEvents.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
         allSavingGoals = repository.allSavingGoals.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -175,26 +211,38 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val cal = Calendar.getInstance()
             val currYear = cal.get(Calendar.YEAR)
             val currMonth = cal.get(Calendar.MONTH)
-            txs.filter { tx ->
-                if (tx.type != "INCOME" || tx.amount <= 0.0) return@filter false
-                val txCal = Calendar.getInstance().apply { timeInMillis = tx.timestamp }
-                txCal.get(Calendar.YEAR) == currYear && txCal.get(Calendar.MONTH) == currMonth
-            }.sumOf { it.amount }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+            var sum = 0.0
+            for (tx in txs) {
+                if (tx.type != "INCOME" || tx.amount <= 0.0) continue
+                cal.timeInMillis = tx.timestamp
+                if (cal.get(Calendar.YEAR) == currYear && cal.get(Calendar.MONTH) == currMonth) {
+                    sum += tx.amount
+                }
+            }
+            sum
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
         currentMonthExpense = allTransactions.map { txs ->
             val cal = Calendar.getInstance()
             val currYear = cal.get(Calendar.YEAR)
             val currMonth = cal.get(Calendar.MONTH)
-            txs.filter { tx ->
-                if (tx.type != "EXPENSE" || tx.amount <= 0.0) return@filter false
-                val txCal = Calendar.getInstance().apply { timeInMillis = tx.timestamp }
-                txCal.get(Calendar.YEAR) == currYear && txCal.get(Calendar.MONTH) == currMonth
-            }.sumOf { it.amount }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+            var sum = 0.0
+            for (tx in txs) {
+                if (tx.type != "EXPENSE" || tx.amount <= 0.0) continue
+                cal.timeInMillis = tx.timestamp
+                if (cal.get(Calendar.YEAR) == currYear && cal.get(Calendar.MONTH) == currMonth) {
+                    sum += tx.amount
+                }
+            }
+            sum
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
-        totalBalance = combine(totalIncome, totalExpense) { inc, exp ->
-            baseBalance + inc - exp
+        accountBalances = combine(allAccounts, allTransactions, allTransfers) { accounts, txs, transfers ->
+            AccountBalances.compute(accounts, txs, transfers)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+        totalBalance = combine(allAccounts, accountBalances) { accounts, balances ->
+            baseBalance + AccountBalances.total(accounts, balances)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), baseBalance)
 
         mlInsights = combine(allTransactions, userName, selectedCurrency, usdToIdrRate) { txs, name, curr, rate ->
@@ -211,7 +259,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     null
                 }
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
         // Automatically trigger seeding on first startup & establish standard budgets
         viewModelScope.launch {
@@ -381,7 +429,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             }
             formatter.format(inUsd)
         } else {
-            val formatter = NumberFormat.getCurrencyInstance(Locale("id", "ID")).apply {
+            val formatter = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID")).apply {
                 maximumFractionDigits = 0
                 minimumFractionDigits = 0
             }
@@ -414,8 +462,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setLanguage(lang: String) {
-        prefs.edit().putString("app_language", lang).apply()
-        _appLanguage.value = lang
+        val mode = AppLanguage.normalizeMode(lang)
+        prefs.edit().putString(AppLanguage.PREF_KEY, mode).apply()
+        _languageMode.value = mode
+        _appLanguage.value = AppLanguage.resolve(mode, AppLanguage.deviceLocale(getApplication()))
     }
 
     fun isEnglish(): Boolean = _appLanguage.value.equals("en", ignoreCase = true)
@@ -431,8 +481,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun updateSystemLanguageDefault(systemLocale: Locale) {
+        if (_languageMode.value == AppLanguage.MODE_SYSTEM) {
+            _appLanguage.value = AppLanguage.fromLocale(systemLocale)
+        }
+    }
+
     // --- Transactions Actions ---
-    fun addTransaction(title: String, amount: Double, type: String, category: String, bankSource: String? = null) {
+    fun addTransaction(
+        title: String,
+        amount: Double,
+        type: String,
+        category: String,
+        bankSource: String? = null,
+        accountId: Int = DEFAULT_ACCOUNT_ID
+    ) {
         if (amount <= 0.0 || amount.isNaN() || amount.isInfinite() || title.isBlank()) return
         viewModelScope.launch {
             val transaction = Transaction(
@@ -440,11 +503,48 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 amount = amount,
                 type = if (type == "INCOME") "INCOME" else "EXPENSE",
                 category = category,
-                bankSource = bankSource
+                bankSource = bankSource,
+                accountId = accountId
             )
             repository.insertTransaction(transaction)
             triggerAutoSync()
         }
+    }
+
+    // --- Rekening & transfer ---
+    fun addAccount(name: String, type: String, providerKey: String? = null, initialBalance: Double = 0.0) {
+        if (name.isBlank() || initialBalance.isNaN() || initialBalance.isInfinite()) return
+        viewModelScope.launch {
+            repository.insertAccount(
+                Account(name = name.trim(), type = type, providerKey = providerKey, initialBalance = initialBalance)
+            )
+        }
+    }
+
+    fun updateAccount(account: Account) {
+        if (account.name.isBlank()) return
+        viewModelScope.launch { repository.updateAccount(account.copy(name = account.name.trim())) }
+    }
+
+    /** Rekening bawaan tidak bisa diarsipkan; riwayatnya tetap dipakai transaksi lama. */
+    fun setAccountArchived(account: Account, archived: Boolean) {
+        if (account.id == DEFAULT_ACCOUNT_ID) return
+        viewModelScope.launch { repository.updateAccount(account.copy(isArchived = archived)) }
+    }
+
+    fun addTransfer(fromAccountId: Int, toAccountId: Int, amount: Double, fee: Double = 0.0, note: String = "") {
+        if (fromAccountId == toAccountId) return
+        if (amount <= 0.0 || amount.isNaN() || amount.isInfinite()) return
+        if (fee < 0.0 || fee.isNaN() || fee.isInfinite()) return
+        viewModelScope.launch {
+            repository.insertTransfer(
+                Transfer(fromAccountId = fromAccountId, toAccountId = toAccountId, amount = amount, fee = fee, note = note.trim())
+            )
+        }
+    }
+
+    fun deleteTransfer(transfer: Transfer) {
+        viewModelScope.launch { repository.deleteTransfer(transfer) }
     }
 
     fun parseAndAddNotification(packageName: String, title: String, text: String): Boolean {
@@ -781,9 +881,18 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     val parsed = parseBackup(readBackupText(uri))
                     database.withTransaction {
                         repository.clearAllTransactions()
+                        repository.clearAllTransfers()
+                        repository.clearAllAccounts()
                         repository.clearBudgets()
                         repository.clearAllSavingGoals()
                         repository.clearAllRecurringBills()
+                        val restoredAccounts = if (parsed.accounts.any { it.id == DEFAULT_ACCOUNT_ID }) {
+                            parsed.accounts
+                        } else {
+                            listOf(Account(id = DEFAULT_ACCOUNT_ID, name = "Dompet", type = AccountType.CASH)) + parsed.accounts
+                        }
+                        restoredAccounts.forEach { repository.insertAccount(it) }
+                        parsed.transfers.forEach { repository.insertTransfer(it) }
                         parsed.transactions.forEach { repository.insertTransaction(it) }
                         parsed.budgets.forEach { repository.insertBudget(it) }
                         parsed.goals.forEach { repository.insertSavingGoal(it) }
@@ -801,6 +910,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val budgets = repository.allBudgets.first()
         val goals = repository.allSavingGoals.first()
         val bills = repository.allRecurringBills.first()
+        val accounts = repository.getAccounts()
+        val transfers = repository.allTransfers.first()
 
         val root = JSONObject()
         root.put("app", BACKUP_APP_ID)
@@ -816,6 +927,34 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     put("category", tx.category)
                     put("timestamp", tx.timestamp)
                     put("bankSource", tx.bankSource ?: JSONObject.NULL)
+                    put("accountId", tx.accountId)
+                })
+            }
+        })
+        root.put("accounts", JSONArray().also { arr ->
+            accounts.forEach { a ->
+                arr.put(JSONObject().apply {
+                    put("id", a.id)
+                    put("name", a.name)
+                    put("type", a.type)
+                    put("providerKey", a.providerKey ?: JSONObject.NULL)
+                    put("initialBalance", a.initialBalance)
+                    put("isArchived", a.isArchived)
+                    put("createdAt", a.createdAt)
+                })
+            }
+        })
+        root.put("transfers", JSONArray().also { arr ->
+            transfers.forEach { t ->
+                arr.put(JSONObject().apply {
+                    put("id", t.id)
+                    put("fromAccountId", t.fromAccountId)
+                    put("toAccountId", t.toAccountId)
+                    put("amount", t.amount)
+                    put("fee", t.fee)
+                    put("timestamp", t.timestamp)
+                    put("note", t.note)
+                    put("source", t.source)
                 })
             }
         })
@@ -857,6 +996,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private class ParsedBackup(
+        val accounts: List<Account>,
+        val transfers: List<Transfer>,
         val transactions: List<Transaction>,
         val budgets: List<Budget>,
         val goals: List<SavingGoal>,
@@ -903,7 +1044,35 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     type = type,
                     category = o.getString("category"),
                     timestamp = o.getLong("timestamp"),
-                    bankSource = if (o.isNull("bankSource")) null else o.getString("bankSource")
+                    bankSource = if (o.isNull("bankSource")) null else o.getString("bankSource"),
+                    accountId = o.optInt("accountId", DEFAULT_ACCOUNT_ID)
+                )
+            }
+            // Format 1 belum punya rekening dan transfer; kunci yang tidak ada dianggap kosong.
+            val accounts = (root.optJSONArray("accounts") ?: JSONArray()).mapObjects { o ->
+                Account(
+                    id = o.getInt("id"),
+                    name = o.getString("name"),
+                    type = o.getString("type"),
+                    providerKey = if (o.isNull("providerKey")) null else o.getString("providerKey"),
+                    initialBalance = o.getDouble("initialBalance"),
+                    isArchived = o.optBoolean("isArchived", false),
+                    createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                )
+            }
+            val transfers = (root.optJSONArray("transfers") ?: JSONArray()).mapObjects { o ->
+                val amount = o.getDouble("amount")
+                val fee = o.getDouble("fee")
+                if (!amount.isFinite() || !fee.isFinite()) throw IllegalArgumentException("Ada transfer dengan nominal tidak valid.")
+                Transfer(
+                    id = o.getInt("id"),
+                    fromAccountId = o.getInt("fromAccountId"),
+                    toAccountId = o.getInt("toAccountId"),
+                    amount = amount,
+                    fee = fee,
+                    timestamp = o.getLong("timestamp"),
+                    note = o.optString("note", ""),
+                    source = o.optString("source", "MANUAL")
                 )
             }
             val budgets = root.getJSONArray("budgets").mapObjects { o ->
@@ -934,7 +1103,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     lastClaimedTimestamp = o.getLong("lastClaimedTimestamp")
                 )
             }
-            return ParsedBackup(txs, budgets, goals, bills)
+            return ParsedBackup(accounts, transfers, txs, budgets, goals, bills)
         } catch (e: JSONException) {
             throw IllegalArgumentException("Berkas cadangan rusak atau tidak lengkap.")
         }
@@ -985,10 +1154,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun generatePDFTextReport(context: Context): String {
         // PDF Simulation Text report for direct visual display + sharing
-        val format = SimpleDateFormat("dd MMMM yyyy HH:mm", Locale("id", "ID"))
+        val format = SimpleDateFormat("dd MMMM yyyy HH:mm", Locale.forLanguageTag("id-ID"))
         val dateStr = format.format(Date())
 
-        val currencyFormat = NumberFormat.getCurrencyInstance(Locale("id", "ID"))
+        val currencyFormat = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"))
         currencyFormat.maximumFractionDigits = 0
 
         val txs = allTransactions.value
@@ -1559,7 +1728,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         y += 12f
         
         // Group by month
-        val monthFormat = SimpleDateFormat("MMM yy", if (isEn) Locale.US else Locale("id", "ID"))
+        val monthFormat = SimpleDateFormat("MMM yy", if (isEn) Locale.US else Locale.forLanguageTag("id-ID"))
         val monthlyGroups = txs.groupBy {
             val cal = Calendar.getInstance().apply { timeInMillis = it.timestamp }
             cal.get(Calendar.YEAR) * 12 + cal.get(Calendar.MONTH)
@@ -1971,11 +2140,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     // --- Private Initializer & Seeds ---
     private suspend fun seedInitialDataIfNeeded() {
-        // Versi lama punya simulasi "hubungkan bank" yang menyuntik saldo dan transaksi palsu.
-        // Bersihkan sekali supaya saldo dan laporan hanya berisi catatan asli.
-        if (!prefs.getBoolean("sandbox_bank_data_purged", false)) {
-            repository.purgeSandboxBankData()
-            prefs.edit().putBoolean("sandbox_bank_data_purged", true).apply()
+        // Pastikan rekening bawaan "Dompet" selalu ada (instalasi baru, atau setelah restore).
+        if (repository.getAccounts().none { it.id == DEFAULT_ACCOUNT_ID }) {
+            repository.insertAccount(
+                Account(id = DEFAULT_ACCOUNT_ID, name = "Dompet", type = AccountType.CASH)
+            )
         }
 
         // Clear previous dummy seed data if present so users have a clean slate starting from 0
@@ -1983,7 +2152,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (list.any { it.title == "Gaji Pekerjaan Utama" }) {
             repository.clearAllTransactions()
             repository.clearBudgets()
-            repository.clearBankConnections()
         }
 
         // We do not prepopulate dummy target menabung or dummy recurring bills per user request
@@ -1998,166 +2166,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- Gamifikasi & Motivasi Menabung (Goals Booster) & Local Reminders ---
-    private val _savingChallenges = MutableStateFlow<List<com.example.data.model.SavingChallenge>>(emptyList())
-    val savingChallenges = _savingChallenges.asStateFlow()
-
-    private val _virtualBadges = MutableStateFlow<List<com.example.data.model.VirtualBadge>>(emptyList())
-    val virtualBadges = _virtualBadges.asStateFlow()
-
-    private val _showBadgeUnlockDialog = MutableStateFlow<com.example.data.model.VirtualBadge?>(null)
-    val showBadgeUnlockDialog = _showBadgeUnlockDialog.asStateFlow()
-
-    fun loadSavingChallengesAndBadges() {
-        val challengesSeed = listOf(
-            com.example.data.model.SavingChallenge(
-                id = "jumat_berkah",
-                title = "Tantangan Jumat Berkah",
-                description = "Membiasakan diri menyisihkan uang saku/gaji kecil setiap hari Jumat untuk keberkahan finansial.",
-                targetAmount = 100000.0,
-                amountPerCheckIn = 10000.0,
-                currentProgress = prefs.getInt("challenge_progress_jumat_berkah", 0),
-                targetProgress = 10,
-                scheduleText = "Setiap Hari Jumat"
-            ),
-            com.example.data.model.SavingChallenge(
-                id = "anti_jajan",
-                title = "Anti Jajan Kopi Boba",
-                description = "Tantangan disiplin mengurangi jajan harian kopi boba/snack manis di hari kerja.",
-                targetAmount = 100000.0,
-                amountPerCheckIn = 20000.0,
-                currentProgress = prefs.getInt("challenge_progress_anti_jajan", 0),
-                targetProgress = 5,
-                scheduleText = "Senin - Kamis"
-            ),
-            com.example.data.model.SavingChallenge(
-                id = "akhir_pekan",
-                title = "Pemberantas Impulsif",
-                description = "Melawan keinginan belanja online atau checkout impulsif saat bersantai di akhir pekan.",
-                targetAmount = 200000.0,
-                amountPerCheckIn = 50000.0,
-                currentProgress = prefs.getInt("challenge_progress_akhir_pekan", 0),
-                targetProgress = 4,
-                scheduleText = "Sabtu & Minggu"
-            ),
-            com.example.data.model.SavingChallenge(
-                id = "receh_disiplin",
-                title = "Tantangan Rp5.000 Receh",
-                description = "Melatih konsistensi menabung dari nominal kecil harian secara terus menerus selama 20 hari.",
-                targetAmount = 100000.0,
-                amountPerCheckIn = 5000.0,
-                currentProgress = prefs.getInt("challenge_progress_receh_disiplin", 0),
-                targetProgress = 20,
-                scheduleText = "Setiap Hari"
-            )
-        )
-
-        val challenges = challengesSeed.map { ch ->
-            if (ch.currentProgress >= ch.targetProgress) {
-                ch.copy(status = "COMPLETED")
-            } else {
-                ch
-            }
-        }
-        _savingChallenges.value = challenges
-
-        val totalChallengeSavings = challenges.sumOf { it.currentProgress * it.amountPerCheckIn }
-        val totalCheckIns = challenges.sumOf { it.currentProgress }
-
-        val badgesSeed = listOf(
-            com.example.data.model.VirtualBadge(
-                id = "badge_first_checkin",
-                name = "Prajurit Hemat",
-                description = "Selesaikan check-in pertama di tantangan apa saja untuk memulai.",
-                icon = "shield",
-                isUnlocked = totalCheckIns >= 1,
-                unlockProgressText = "Selesai $totalCheckIns/1"
-            ),
-            com.example.data.model.VirtualBadge(
-                id = "badge_friday",
-                name = "Penakluk Jumat",
-                description = "Selesaikan penuh tantangan menabung Jumat Berkah.",
-                icon = "target",
-                isUnlocked = prefs.getInt("challenge_progress_jumat_berkah", 0) >= 10,
-                unlockProgressText = "Progress " + prefs.getInt("challenge_progress_jumat_berkah", 0) + "/10"
-            ),
-            com.example.data.model.VirtualBadge(
-                id = "badge_saving_guru",
-                name = "Guru Menabung",
-                description = "Selesaikan minimal 1 tantangan menabung secara penuh.",
-                icon = "trophy",
-                isUnlocked = challenges.any { it.status == "COMPLETED" },
-                unlockProgressText = if (challenges.any { it.status == "COMPLETED" }) "Selesai!" else "Belum ada tantangan selesai"
-            ),
-            com.example.data.model.VirtualBadge(
-                id = "badge_financial_sultan",
-                name = "Sultan Sadar Finansial",
-                description = "Miliki akumulasi tabungan tantangan interaktif di atas Rp100.000.",
-                icon = "crown",
-                isUnlocked = totalChallengeSavings >= 100000.0,
-                unlockProgressText = "Tersimpan Rp" + String.format(Locale("id", "ID"), "%,.0f", totalChallengeSavings).replace(",", ".") + "/100.000"
-            ),
-            com.example.data.model.VirtualBadge(
-                id = "badge_consistency",
-                name = "Konsistensi Emas",
-                description = "Selesaikan total 5 kali check-in pada tantangan menabung apa saja.",
-                icon = "star",
-                isUnlocked = totalCheckIns >= 5,
-                unlockProgressText = "Selesai $totalCheckIns/5"
-            )
-        )
-
-        _virtualBadges.value = badgesSeed
-    }
-
-    fun checkInChallenge(challengeId: String, context: Context) {
-        val currentVal = prefs.getInt("challenge_progress_$challengeId", 0)
-        val ch = _savingChallenges.value.find { it.id == challengeId } ?: return
-        
-        if (currentVal >= ch.targetProgress) {
-            Toast.makeText(context, "Tantangan ini sudah selesai!", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val newVal = currentVal + 1
-        prefs.edit().putInt("challenge_progress_$challengeId", newVal).apply()
-
-        viewModelScope.launch {
-            val transaction = Transaction(
-                title = "Tantangan Menabung: ${ch.title} #${newVal}",
-                amount = ch.amountPerCheckIn,
-                type = "INCOME",
-                category = "Investasi"
-            )
-            repository.insertTransaction(transaction)
-            
-            loadSavingChallengesAndBadges()
-            
-            val updatedBadges = _virtualBadges.value
-            for (badge in updatedBadges) {
-                val previouslyUnlocked = prefs.getBoolean("badge_unlocked_${badge.id}", false)
-                if (badge.isUnlocked && !previouslyUnlocked) {
-                    prefs.edit().putBoolean("badge_unlocked_${badge.id}", true).apply()
-                    _showBadgeUnlockDialog.value = badge
-                    
-                    sendLocalNotification(
-                        context = context,
-                        notificationId = 9999 + badge.hashCode(),
-                        title = "Lencana Baru Terbuka!",
-                        message = "Selamat! Anda mendapatkan lencana '${badge.name}' - ${badge.description}"
-                    )
-                }
-            }
-            
-            Toast.makeText(context, "Berhasil Check-in! Rp" + String.format(Locale("id", "ID"), "%,.0f", ch.amountPerCheckIn).replace(",", ".") + " berhasil ditambahkan.", Toast.LENGTH_SHORT).show()
-            triggerAutoSync()
-        }
-    }
-
-    fun dismissBadgeUnlockDialog() {
-        _showBadgeUnlockDialog.value = null
-    }
-
+    // --- Pengingat Tagihan Lokal (Tantangan dan lencana v2 dihapus di v3; data INCOME lama tetap dipertahankan) ---
     fun extractDayFromDueDate(dueDate: String): Int? {
         val digits = dueDate.filter { it.isDigit() }
         return digits.toIntOrNull()?.coerceIn(1, 31)
@@ -2174,11 +2183,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 val diff = dueDay - todayDay
                 
                 if (diff == 1) {
-                    sendNotificationIfNeeded(context, bill.id * 10 + 1, diff, "Pengingat Tagihan (H-1)", "Tagihan '${bill.title}' sebesar Rp" + String.format(Locale("id", "ID"), "%,.0f", bill.amount).replace(",", ".") + " jatuh tempo BESOK!")
+                    sendNotificationIfNeeded(context, bill.id * 10 + 1, diff, "Pengingat Tagihan (H-1)", "Tagihan '${bill.title}' sebesar Rp" + String.format(Locale.forLanguageTag("id-ID"), "%,.0f", bill.amount).replace(",", ".") + " jatuh tempo BESOK!")
                 } else if (diff == 3) {
-                    sendNotificationIfNeeded(context, bill.id * 10 + 3, diff, "Pengingat Tagihan (H-3)", "Tagihan '${bill.title}' sebesar Rp" + String.format(Locale("id", "ID"), "%,.0f", bill.amount).replace(",", ".") + " jatuh tempo dalam 3 hari.")
+                    sendNotificationIfNeeded(context, bill.id * 10 + 3, diff, "Pengingat Tagihan (H-3)", "Tagihan '${bill.title}' sebesar Rp" + String.format(Locale.forLanguageTag("id-ID"), "%,.0f", bill.amount).replace(",", ".") + " jatuh tempo dalam 3 hari.")
                 } else if (diff == 0) {
-                    sendNotificationIfNeeded(context, bill.id * 10, diff, "Tagihan Jatuh Tempo HARI INI", "Tagihan '${bill.title}' sebesar Rp" + String.format(Locale("id", "ID"), "%,.0f", bill.amount).replace(",", ".") + " harus dibayar hari ini!")
+                    sendNotificationIfNeeded(context, bill.id * 10, diff, "Tagihan Jatuh Tempo HARI INI", "Tagihan '${bill.title}' sebesar Rp" + String.format(Locale.forLanguageTag("id-ID"), "%,.0f", bill.amount).replace(",", ".") + " harus dibayar hari ini!")
                 }
             }
         }
@@ -2202,7 +2211,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = android.app.NotificationChannel(channelId, channelName, android.app.NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Saluran untuk pengingat tagihan bulanan dan tantangan menabung"
+                description = "Saluran untuk pengingat tagihan bulanan dan target menabung"
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -2236,7 +2245,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun getFourMonthsSummary(type: String): List<FourMonthsSummaryItem> {
         val txs = allTransactions.value
         val result = mutableListOf<FourMonthsSummaryItem>()
-        val locale = if (isEnglish()) Locale.US else Locale("id", "ID")
+        val locale = if (isEnglish()) Locale.US else Locale.forLanguageTag("id-ID")
         val monthFormat = SimpleDateFormat("MMMM yyyy", locale)
         val shortFormat = SimpleDateFormat("MMM", locale)
         val now = System.currentTimeMillis()
