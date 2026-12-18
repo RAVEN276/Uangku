@@ -107,13 +107,14 @@ Measured universal **debug** APK comparison:
 
 | Metric | Before | After |
 | :--- | :--- | :--- |
-| APK file size on disk | `61 MB` | `59.78 MB` |
-| Total compressed payload | `59.76 MB` | `52.26 MB` (`-7.50 MB`) |
-| Total uncompressed payload | `102.81 MB` | `71.25 MB` (`-31.56 MB`, `-30.7%`) |
-| `classes.dex` (compressed / uncompressed) | `9.93 MB` / `39.65 MB` | `6.27 MB` / `16.50 MB` |
-| `resources.arsc` | `0.82 MB` | `0.16 MB` |
+| APK file size on disk | `62.68 MB` (`59.78 MiB`) | `32.18 MB` (`30.69 MiB`) |
+| Total compressed payload | `59.76 MiB` (`62.66 MB`) | `32.08 MB` (`30.59 MiB`) |
+| Total uncompressed payload | `102.81 MiB` | `74.71 MB` (`71.25 MiB`) |
+| `classes.dex` (compressed / uncompressed) | `9.93 MiB` / `39.65 MiB` | `6.27 MiB` / `16.50 MiB` |
+| Native `.so` (4 ABIs in APK) | `41.07 MB` (stored raw) | `18.35 MB` (compressed via `useLegacyPackaging = true`) |
+| `resources.arsc` | `0.82 MiB` | `0.16 MiB` |
 
-The remaining bulk in the universal debug APK comes from the bundled offline ML Kit OCR native library (`libmlkit_google_ocr_pipeline.so`, `39.17 MB` across 4 ABIs: `x86_64`, `x86`, `arm64-v8a`, `armeabi-v7a`). It is kept bundled so receipt scanning stays 100% offline without network permission. When distributing a **release Android App Bundle (AAB)**, Google Play delivers only one ABI per device (about `10.55 MB` for `arm64-v8a`, `6.47 MB` for `armeabi-v7a`).
+The remaining size in the universal debug APK comes from unminified debug bytecode (`11.98 MB` compressed across 12 `.dex` files; shrunk by R8 in `release`) and the bundled offline ML Kit OCR native library (`libmlkit_google_ocr_pipeline.so`, `18.35 MB` compressed across 4 ABIs: `x86_64`, `x86`, `arm64-v8a`, `armeabi-v7a`). It is kept bundled so receipt scanning stays 100% offline without network permission. When distributing a **release Android App Bundle (AAB)**, Google Play delivers only one ABI per device (about `4.69 MB` compressed for `arm64-v8a`, `3.68 MB` for `armeabi-v7a`).
 
 ## Technical specifications
 

@@ -40,6 +40,13 @@ android {
     localeFilters += listOf("en", "id", "in")
   }
 
+  // Kompres pustaka native (.so) di dalam APK untuk memangkas ukuran file distribusi langsung.
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
+    }
+  }
+
   buildTypes {
     release {
       isCrunchPngs = false
