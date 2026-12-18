@@ -40,16 +40,24 @@ android {
     localeFilters += listOf("en", "id", "in")
   }
 
-  // Kompres pustaka native (.so) di dalam APK untuk memangkas ukuran file distribusi langsung.
+  // Kompres pustaka native (.so) di dalam APK dan buang metadata lisensi duplikat.
   packaging {
     jniLibs {
       useLegacyPackaging = true
+    }
+    resources {
+      excludes += setOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "META-INF/DEPENDENCIES",
+        "META-INF/LICENSE*",
+        "META-INF/NOTICE*",
+      )
     }
   }
 
   buildTypes {
     release {
-      isCrunchPngs = false
+      isCrunchPngs = true
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

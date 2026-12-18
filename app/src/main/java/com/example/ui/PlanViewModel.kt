@@ -16,6 +16,7 @@ import com.example.data.model.TransferSource
 import com.example.data.repository.FinanceRepository
 import com.example.domain.AccountBalances
 import com.example.service.PlanReminderNotifier
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -190,7 +192,6 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 val billItems = bills
-                    .sortedBy { PlanCalculations.extractDueDay(it.dueDate) ?: 99 }
                     .map { bill ->
                         PlanRecurringBillItem(
                             bill = bill,
@@ -198,6 +199,7 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
                             dueDay = PlanCalculations.extractDueDay(bill.dueDate),
                         )
                     }
+                    .sortedBy { it.dueDay ?: 99 }
 
                 PlanLoad.Ready(
                     budgets = budgetItems,
@@ -207,6 +209,7 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
                     accountBalances = balances,
                 ) as PlanLoad
             }
+                .flowOn(Dispatchers.Default)
                 .onStart { emit(PlanLoad.Loading) }
                 .catch { emit(PlanLoad.Failed(it.message ?: it::class.java.simpleName)) }
         }

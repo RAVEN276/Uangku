@@ -10,6 +10,7 @@ import com.example.data.model.Transfer
 import com.example.data.repository.FinanceRepository
 import com.example.domain.LedgerEntries
 import com.example.domain.LedgerEntry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -43,6 +45,7 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             combine(repository.allTransactions, repository.allTransfers, repository.allAccounts) { tx, tf, acc ->
                 BookLoad.Ready(LedgerEntries.build(tx, tf, acc), acc) as BookLoad
             }
+                .flowOn(Dispatchers.Default)
                 .onStart { emit(BookLoad.Loading) }
                 .catch { emit(BookLoad.Failed(it.message ?: it::class.java.simpleName)) }
         }
@@ -51,11 +54,13 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     /** Transaksi dan transfer asli, untuk mengubah dan memulihkan tanpa kehilangan waktunya. */
     val transactions: StateFlow<Map<Int, Transaction>> = repository.allTransactions
         .map { list -> list.associateBy { it.id } }
+        .flowOn(Dispatchers.Default)
         .catch { emit(emptyMap()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val transfers: StateFlow<Map<Int, Transfer>> = repository.allTransfers
         .map { list -> list.associateBy { it.id } }
+        .flowOn(Dispatchers.Default)
         .catch { emit(emptyMap()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
