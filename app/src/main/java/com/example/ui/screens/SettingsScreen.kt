@@ -6,18 +6,22 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +29,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -60,6 +66,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -641,28 +650,61 @@ fun SettingsContent(
                         ) {
                             Text(V3Strings.settingsLanguageLabel(language), style = LedgerType.groupHeader, color = colors.inkMuted)
                             val normalizedMode = AppLanguage.normalizeMode(languageMode)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-                                verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                            val options = listOf(
+                                Triple(AppLanguage.MODE_SYSTEM, V3Strings.settingsLanguageSystemShort(language), "language_toggle_system"),
+                                Triple(AppLanguage.MODE_ID, "Indonesia", "language_toggle_indonesia"),
+                                Triple(AppLanguage.MODE_EN, "English", "language_toggle_english"),
+                            )
+                            Surface(
+                                shape = LedgerShapes.chip,
+                                color = colors.paper,
+                                border = BorderStroke(1.dp, colors.rule),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectableGroup(),
                             ) {
-                                LedgerOptionChip(
-                                    label = V3Strings.settingsLanguageSystem(language),
-                                    selected = normalizedMode == AppLanguage.MODE_SYSTEM,
-                                    onClick = { onSelectLanguage(AppLanguage.MODE_SYSTEM) },
-                                    modifier = Modifier.testTag("language_toggle_system"),
-                                )
-                                LedgerOptionChip(
-                                    label = "Indonesia",
-                                    selected = normalizedMode == AppLanguage.MODE_ID,
-                                    onClick = { onSelectLanguage(AppLanguage.MODE_ID) },
-                                    modifier = Modifier.testTag("language_toggle_indonesia"),
-                                )
-                                LedgerOptionChip(
-                                    label = "English",
-                                    selected = normalizedMode == AppLanguage.MODE_EN,
-                                    onClick = { onSelectLanguage(AppLanguage.MODE_EN) },
-                                    modifier = Modifier.testTag("language_toggle_english"),
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                ) {
+                                    options.forEachIndexed { index, (mode, label, tag) ->
+                                        val selected = normalizedMode == mode
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .heightIn(min = LedgerSpace.touchTarget)
+                                                .background(if (selected) colors.greenContainer else Color.Transparent)
+                                                .selectable(
+                                                    selected = selected,
+                                                    role = Role.RadioButton,
+                                                    onClick = { onSelectLanguage(mode) },
+                                                )
+                                                .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.sm)
+                                                .testTag(tag),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = LedgerType.rowMeta,
+                                                color = if (selected) colors.onGreenContainer else colors.ink,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (index < options.lastIndex) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(1.dp)
+                                                    .fillMaxHeight()
+                                                    .background(colors.rule),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             if (normalizedMode == AppLanguage.MODE_SYSTEM) {
                                 Text(

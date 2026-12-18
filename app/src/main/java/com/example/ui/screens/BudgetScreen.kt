@@ -77,6 +77,7 @@ import com.example.ui.PlanViewModel
 import com.example.ui.design.AmountText
 import com.example.ui.design.LeaderLine
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerDatePickerUtils
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
 import com.example.ui.design.LedgerType
@@ -930,8 +931,14 @@ private fun PlanRecurringBillCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val resolvedDueDate = LedgerDatePickerUtils.resolveBillDisplayDate(
+                        rawDueDate = item.bill.dueDate,
+                        cycle = item.bill.billingCycle,
+                        isPaidThisCycle = item.isPaidThisCycle,
+                        language = language,
+                    )
                     Text(
-                        text = "${item.bill.dueDate} · $cycleLabel · ${AppStrings.translateCategory(item.bill.category, language)}",
+                        text = "$resolvedDueDate · $cycleLabel · ${AppStrings.translateCategory(item.bill.category, language)}",
                         style = LedgerType.rowMeta,
                         color = colors.inkMuted,
                     )

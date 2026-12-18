@@ -92,13 +92,54 @@ object LedgerDatePickerUtils {
         return SimpleDateFormat(pattern, locale).apply { timeZone = utc }.format(Date(utcMillis))
     }
 
-    fun formatBillDueDate(utcMillis: Long, cycle: String, language: String): String {
-        val day = dayOfMonthUtc(utcMillis)
-        return if (cycle.equals("Bulanan", ignoreCase = true)) {
-            V3Strings.dateBillPrefix(language, day)
-        } else {
-            formatPickedDate(utcMillis, language)
+    fun formatBillDueDate(utcMillis: Long, cycle: String, language: String): String =
+        formatPickedDate(utcMillis, language)
+
+    /**
+     * Menampilkan tanggal jatuh tempo lengkap (tanggal, bulan, tahun).
+     * Bila data lama hanya menyimpan angka hari (mis. "Tanggal 1"), dihitung tanggal bulan aktif
+     * atau bulan berikutnya bila sudah lewat atau sudah dibayar pada siklus ini.
+     */
+    fun resolveBillDisplayDate(
+        rawDueDate: String,
+        cycle: String,
+        isPaidThisCycle: Boolean,
+        language: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): String {
+        val trimmed = rawDueDate.trim()
+        if (trimmed.isEmpty()) return rawDueDate
+
+        val fullDatePatterns = listOf("d MMM yyyy", "dd MMM yyyy", "d MMMM yyyy", "MMM d, yyyy", "MMMM d, yyyy", "yyyy-MM-dd")
+        val locales = listOf(idLocale, Locale.US)
+        for (pattern in fullDatePatterns) {
+            for (locale in locales) {
+                val fmt = SimpleDateFormat(pattern, locale).apply {
+                    timeZone = utc
+                    isLenient = false
+                }
+                val parsed = runCatching { fmt.parse(trimmed) }.getOrNull()
+                if (parsed != null) return formatPickedDate(parsed.time, language)
+            }
         }
+
+        val dayOnly = Regex("""\b([1-9]|[12][0-9]|3[01])\b""").find(trimmed)?.groupValues?.get(1)?.toIntOrNull()
+            ?: return rawDueDate
+        val localNow = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val target = Calendar.getInstance(utc).apply {
+            clear()
+            set(Calendar.YEAR, localNow.get(Calendar.YEAR))
+            set(Calendar.MONTH, localNow.get(Calendar.MONTH))
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        val todayDay = localNow.get(Calendar.DAY_OF_MONTH)
+        val advanceMonth = cycle.contains("bulan", ignoreCase = true) && (isPaidThisCycle || dayOnly < todayDay)
+        val advanceYear = cycle.contains("tahun", ignoreCase = true) && isPaidThisCycle
+        if (advanceMonth) target.add(Calendar.MONTH, 1)
+        if (advanceYear) target.add(Calendar.YEAR, 1)
+        val maxDay = target.getActualMaximum(Calendar.DAY_OF_MONTH)
+        target.set(Calendar.DAY_OF_MONTH, dayOnly.coerceAtMost(maxDay))
+        return formatPickedDate(target.timeInMillis, language)
     }
 
     fun applyPickedDateToTimestamp(pickedUtcMillis: Long, baseLocalMillis: Long): Long {

@@ -349,6 +349,7 @@ object V3Strings {
         if (en(lang)) "Language and currency" else "Bahasa dan mata uang"
     fun settingsLanguageLabel(lang: String) = if (en(lang)) "Language" else "Bahasa"
     fun settingsLanguageSystem(lang: String) = if (en(lang)) "Follow device" else "Ikuti perangkat"
+    fun settingsLanguageSystemShort(lang: String) = if (en(lang)) "System" else "Sistem"
     fun settingsLanguageFollowingNote(lang: String, resolvedLang: String): String {
         val activeName = if (en(resolvedLang)) "English" else "Indonesia"
         return if (en(lang)) "Following device language ($activeName)."

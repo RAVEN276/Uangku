@@ -24,8 +24,11 @@ class PlanReminderNotifierTest {
         val parsedBack = LedgerDatePickerUtils.parseExistingDateMillis(formattedId)
         assertEquals(utcMillis, parsedBack)
 
-        assertEquals("Tanggal 18", LedgerDatePickerUtils.formatBillDueDate(utcMillis, "Bulanan", "id"))
+        assertEquals(formattedId, LedgerDatePickerUtils.formatBillDueDate(utcMillis, "Bulanan", "id"))
         assertEquals(formattedId, LedgerDatePickerUtils.formatBillDueDate(utcMillis, "Tahunan", "id"))
+        assertEquals("1 Jan 2027", LedgerDatePickerUtils.resolveBillDisplayDate("Tanggal 1", "Bulanan", false, "id", utcMillis))
+        assertEquals("28 Des 2026", LedgerDatePickerUtils.resolveBillDisplayDate("Tanggal 28", "Bulanan", false, "id", utcMillis))
+        assertEquals("28 Jan 2027", LedgerDatePickerUtils.resolveBillDisplayDate("Tanggal 28", "Bulanan", true, "id", utcMillis))
         assertEquals(18, PlanCalculations.extractDueDay("Tanggal 18"))
         assertEquals(18, PlanCalculations.extractDueDay("18 Des 2026"))
         assertNull(PlanCalculations.extractDueDay("Tanpa tanggal"))
