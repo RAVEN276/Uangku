@@ -39,7 +39,7 @@ class AppDatabaseMigrationTest {
         }
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {
@@ -78,12 +78,36 @@ class AppDatabaseMigrationTest {
         }
     }
 
-    private fun createV2Database(fill: SupportSQLiteDatabase.() -> Unit) {
+    @Test
+    fun `v3 to v4 keeps saving goals and leaves them without an account`() {
+        createDatabase(3) {
+            execSQL("INSERT INTO saving_goals (title, targetAmount, currentAmount, targetDate, category) VALUES ('Liburan', 3000000, 500000, 'Desember', 'Liburan')")
+        }
+
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB)
+            .addMigrations(AppDatabase.MIGRATION_3_4)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            room.openHelper.writableDatabase.query("SELECT title, currentAmount, accountId FROM saving_goals").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Liburan", c.getString(0))
+                assertEquals(500000.0, c.getDouble(1), 0.0)
+                assertTrue(c.isNull(2))
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    private fun createV2Database(fill: SupportSQLiteDatabase.() -> Unit) = createDatabase(2, fill)
+
+    private fun createDatabase(version: Int, fill: SupportSQLiteDatabase.() -> Unit) {
         context.deleteDatabase(TEST_DB)
-        val json = JSONObject(File("schemas/com.example.data.db.AppDatabase/2.json").readText())
+        val json = JSONObject(File("schemas/com.example.data.db.AppDatabase/$version.json").readText())
         val schema = json.getJSONObject("database")
 
-        val callback = object : SupportSQLiteOpenHelper.Callback(2) {
+        val callback = object : SupportSQLiteOpenHelper.Callback(version) {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 val entities = schema.getJSONArray("entities")
                 for (i in 0 until entities.length()) {

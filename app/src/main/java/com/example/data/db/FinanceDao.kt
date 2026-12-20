@@ -31,6 +31,10 @@ interface FinanceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: Transaction)
 
+    /** Sama dengan [insertTransaction], tetapi mengembalikan id supaya bisa dibatalkan. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransactionReturningId(transaction: Transaction): Long
+
     @Delete
     suspend fun deleteTransaction(transaction: Transaction)
 

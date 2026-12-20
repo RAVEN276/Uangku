@@ -24,11 +24,14 @@ Version 3.0 is a ground-up rewrite and is **not released yet**. The branch `v3` 
 | Design tokens (light and dark), `AmountText`, `LedgerRow`, navigation shell, Dompet screen | Done, covered by unit and screenshot tests |
 | Beranda and the Catat sheet (expense, income, transfer between own accounts) | Done, covered by unit and screenshot tests; not run on a device |
 | Buku (entries by day, search, filters, edit, delete with Undo) | Done, covered by unit and screenshot tests; not run on a device |
-| Rencana (new screen) | Not started; it still shows the v2.2.5 screen |
+| Rencana (budgets, savings goals held in their own accounts, recurring bills) | Done, covered by unit, database, and screenshot tests; not run on a device |
+| Reports screen (4-month comparison, 7-day forecast) and receipt scanning | Not reachable for now, see below |
 | Notification classifier rework (income, expense, transfer, promo) | Waiting for real notification samples |
 | Device and TalkBack testing | Not done |
 
-Until the remaining screens are rebuilt, Rencana and Pengaturan are still the v2.2.5 screens running on the v3 data model, inside the new navigation shell. Beranda, Buku, and Dompet are new.
+Until it is rebuilt, Pengaturan is still the v2.2.5 screen running on the v3 data model, inside the new navigation shell. Beranda, Buku, Rencana, and Dompet are new.
+
+Rebuilding Beranda and Buku removed the only entry points to four v2.2.5 features: receipt scanning, the 4-month comparison, the 7-day forecast with health score, and the budget alert banner. Their code is still in the project. They return with the reports screen.
 
 ## What Uangku does
 
@@ -53,7 +56,9 @@ Decisions already made by the owner:
 - A balance may go negative. The app shows a warning in text instead of blocking the entry.
 - Bento cards, decorative glass, and 32.dp rounding from v2 are retired.
 
-## Features available now (v2.2.5 screens)
+## Features from v2.2.5
+
+Receipt OCR and the reports below have no entry point in the current build.
 
 ### Monthly tracking and 4-month comparison
 Totals for the active calendar month recalculate and reset when a new month starts. The income and expense cards open a 4-month breakdown with averages, peak months, dominant categories, and charts.
@@ -99,7 +104,7 @@ Bahasa Indonesia and English, Rupiah and US Dollar with a configurable benchmark
 | Language | Kotlin 2.2.10 (Coroutines and Flow) |
 | UI | Jetpack Compose (BOM 2024.09.00), Material 3 components |
 | Architecture | MVVM, Repository, `StateFlow` |
-| Storage | Room 2.7.0 (KSP, schema exported to `app/schemas`, database version 3) and SharedPreferences |
+| Storage | Room 2.7.0 (KSP, schema exported to `app/schemas`, database version 4) and SharedPreferences |
 | Vision | Google ML Kit Text Recognition 16.0.1 |
 | Security | AndroidX Biometric 1.1.0, salted PBKDF2 PIN hash with lockout |
 | Testing | JUnit, Kotlin Coroutines Test, Robolectric 4.16.1, Roborazzi 1.59.0 |
@@ -126,6 +131,10 @@ At the last full run on the `v3` branch, 92 unit and Robolectric tests passed. N
 - Migration 2 to 3 keeps existing records, assigns them to the default account, removes the leftover sandbox bank rows, and is tested against the exported v2 schema.
 - Balances are computed per account from initial balance, income, expense, and transfers (fee charged to the sender), with a total that skips archived accounts.
 - Backup format 2 adds accounts, transfers, and `accountId`. Format 1 files still restore.
+- New Beranda, Catat sheet, Buku, Dompet, and Rencana screens.
+- A savings goal keeps its money in its own account, so deposits and withdrawals are transfers. Migration 3 to 4 adds `saving_goals.accountId`; older goals offer to create their account.
+- Bill reminders skip bills already paid this month and bills that are not monthly.
+- Savings challenges and badges are no longer shown.
 - Project rules, design direction, and flows rewritten for 3.0 (`AGENTS.md`, `DESIGN.md`, `docs/v3-alur.md`).
 - Turned off Android Auto Backup and device-transfer rules, so data leaves the phone only through the JSON export.
 

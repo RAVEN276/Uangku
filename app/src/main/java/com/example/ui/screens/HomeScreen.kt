@@ -271,6 +271,7 @@ fun HomeContent(
                         Text(V3Strings.homeEmpty(language), style = LedgerType.rowTitle.copy(fontSize = LedgerType.rowMeta.fontSize), color = colors.ink)
                         TextButton(
                             onClick = onOpenSettings,
+                            shape = LedgerShapes.chip,
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                         ) {
@@ -296,6 +297,7 @@ fun HomeContent(
                 item {
                     TextButton(
                         onClick = onOpenBook,
+                        shape = LedgerShapes.chip,
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier
                             .padding(horizontal = LedgerSpace.lg)

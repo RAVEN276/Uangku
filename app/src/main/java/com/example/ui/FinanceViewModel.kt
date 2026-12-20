@@ -882,7 +882,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private suspend fun buildBackupJson(): String {
+    internal suspend fun buildBackupJson(): String {
         val txs = repository.allTransactions.first()
         val budgets = repository.allBudgets.first()
         val goals = repository.allSavingGoals.first()
@@ -953,6 +953,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     put("currentAmount", g.currentAmount)
                     put("targetDate", g.targetDate)
                     put("category", g.category)
+                    put("accountId", g.accountId ?: JSONObject.NULL)
                 })
             }
         })
@@ -972,7 +973,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         return root.toString(2)
     }
 
-    private class ParsedBackup(
+    internal class ParsedBackup(
         val accounts: List<Account>,
         val transfers: List<Transfer>,
         val transactions: List<Transaction>,
@@ -999,7 +1000,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun parseBackup(text: String): ParsedBackup {
+    internal fun parseBackup(text: String): ParsedBackup {
         try {
             val root = JSONObject(text)
             if (root.optString("app") != BACKUP_APP_ID) {
@@ -1066,7 +1067,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     targetAmount = o.getDouble("targetAmount"),
                     currentAmount = o.getDouble("currentAmount"),
                     targetDate = o.getString("targetDate"),
-                    category = o.getString("category")
+                    category = o.getString("category"),
+                    accountId = if (o.isNull("accountId")) null else o.getInt("accountId")
                 )
             }
             val bills = root.getJSONArray("recurringBills").mapObjects { o ->
@@ -2315,6 +2317,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
             
             for (bill in bills) {
+                if (!com.example.domain.PlanRules.needsReminder(bill, System.currentTimeMillis())) continue
                 val dueDay = extractDayFromDueDate(bill.dueDate) ?: continue
                 val diff = dueDay - todayDay
                 

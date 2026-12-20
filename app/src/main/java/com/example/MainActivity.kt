@@ -22,7 +22,7 @@ import com.example.ui.design.LedgerDestination
 import com.example.ui.design.LedgerScaffold
 import com.example.ui.screens.WalletScreen
 import com.example.ui.screens.AuthScreen
-import com.example.ui.screens.BudgetScreen
+import com.example.ui.screens.PlanScreen
 import com.example.ui.screens.BookScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OnboardingScreen
@@ -149,7 +149,7 @@ fun MainScreenContent(
                 onOpenBook = { active = LedgerDestination.BOOK },
             )
             LedgerDestination.BOOK -> BookScreen(financeViewModel = viewModel)
-            LedgerDestination.PLAN -> BudgetScreen(viewModel = viewModel)
+            LedgerDestination.PLAN -> PlanScreen(financeViewModel = viewModel)
             LedgerDestination.WALLET -> WalletScreen(viewModel = viewModel)
             LedgerDestination.SETTINGS -> SettingsScreen(viewModel = viewModel)
         }

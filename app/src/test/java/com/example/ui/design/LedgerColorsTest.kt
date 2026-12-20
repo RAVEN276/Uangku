@@ -52,6 +52,9 @@ class LedgerColorsTest {
         assertText("$label onStampContainer/stampContainer", c.onStampContainer, c.stampContainer)
         assertText("$label ink/greenContainer", c.ink, c.greenContainer)
         assertNonText("$label green icon/greenContainer", c.green, c.greenContainer)
+        // Bilah kemajuan di Rencana: isian terhadap jalurnya.
+        assertNonText("$label green/rule", c.green, c.rule)
+        assertNonText("$label stamp/rule", c.stamp, c.rule)
     }
 
     @Test fun lightPaletteMeetsAA() = check("light", LightLedgerColors)

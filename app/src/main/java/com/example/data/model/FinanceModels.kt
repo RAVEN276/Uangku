@@ -12,6 +12,8 @@ object AccountType {
     const val CASH = "CASH"
     const val BANK = "BANK"
     const val EWALLET = "EWALLET"
+    /** Rekening milik satu target menabung. Saldonya adalah jumlah terkumpul. */
+    const val SAVINGS = "SAVINGS"
 }
 
 /** Tempat uang disimpan: dompet tunai, rekening bank, atau e-wallet. */
@@ -103,7 +105,12 @@ data class SavingGoal(
     val targetAmount: Double,
     val currentAmount: Double,
     val targetDate: String, // e.g. "Desember 2026"
-    val category: String // "Liburan", "Gawai", "Dana Darurat", "Kendaraan", "Lainnya"
+    val category: String, // "Liburan", "Gawai", "Dana Darurat", "Kendaraan", "Lainnya"
+    /**
+     * Rekening tempat uang target ini disimpan. Null untuk target dari versi lama:
+     * jumlahnya masih di [currentAmount] sampai pengguna membuatkan rekening.
+     */
+    val accountId: Int? = null
 )
 
 @Entity(tableName = "recurring_bills")
