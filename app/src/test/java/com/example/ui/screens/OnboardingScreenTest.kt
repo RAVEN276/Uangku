@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -199,5 +202,50 @@ class OnboardingScreenTest {
 
         assertEquals(0, capturedAccountsSize)
         assertTrue(capturedNotifEnabled)
+    }
+
+    @Test
+    fun onboardingFont200RendersStepsWithoutCrash() {
+        rule.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
+                MyApplicationTheme {
+                    OnboardingContent(
+                        language = "id",
+                        currency = "IDR",
+                        biometricHardwareAvailable = true,
+                        hasNotificationAccess = false,
+                        onSelectLanguage = {},
+                        onOpenNotificationSettings = {},
+                        onCompleteOnboarding = { _, _, _, _, _, _ -> },
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("onboarding_step_indicator").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding_username_input").performScrollTo().performTextInput("Budi")
+        rule.onNodeWithTag("onboarding_step1_next").performScrollTo().performClick()
+        rule.onNodeWithTag("onboarding_step2_skip").performScrollTo().performClick()
+        rule.onNodeWithTag("onboarding_manual_only_button").performScrollTo().assertExists()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w600dp-h900dp-xhdpi")
+    fun onboardingMedium600dpRenders() {
+        rule.setContent {
+            MyApplicationTheme {
+                OnboardingContent(
+                    language = "id",
+                    currency = "IDR",
+                    biometricHardwareAvailable = true,
+                    hasNotificationAccess = false,
+                    onSelectLanguage = {},
+                    onOpenNotificationSettings = {},
+                    onCompleteOnboarding = { _, _, _, _, _, _ -> },
+                )
+            }
+        }
+        rule.onNodeWithTag("onboarding_step_indicator").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding_step1_next").performScrollTo().assertIsDisplayed()
     }
 }

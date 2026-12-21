@@ -62,11 +62,13 @@ import com.example.domain.RecordCategories
 import com.example.domain.RecordDraft
 import com.example.domain.RecordKind
 import com.example.ui.FinanceViewModel
+import com.example.ui.ReviewLoad
 import com.example.ui.ReviewViewModel
 import com.example.ui.components.RupiahVisualTransformation
 import com.example.ui.design.Ledger
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStatusCard
 import com.example.ui.design.LedgerType
 import com.example.ui.design.RecordSheet
 import com.example.ui.util.V3Strings
@@ -85,9 +87,11 @@ fun ReviewScreen(
     val language by financeViewModel.appLanguage.collectAsStateWithLifecycle()
     val currency by financeViewModel.selectedCurrency.collectAsStateWithLifecycle()
     val rate by financeViewModel.usdToIdrRate.collectAsStateWithLifecycle()
-    val accounts by reviewViewModel.allAccounts.collectAsStateWithLifecycle()
-    val openEvents by reviewViewModel.openEvents.collectAsStateWithLifecycle()
-    val unconfirmedAccounts by reviewViewModel.unconfirmedAccounts.collectAsStateWithLifecycle()
+    val loadState by reviewViewModel.state.collectAsStateWithLifecycle()
+    val ready = loadState as? ReviewLoad.Ready
+    val accounts = ready?.accounts.orEmpty()
+    val openEvents = ready?.openEvents.orEmpty()
+    val unconfirmedAccounts = ready?.unconfirmedAccounts.orEmpty()
 
     val money = remember(currency, rate) { MoneyFormat(currency, rate) }
     val snackbar = remember { SnackbarHostState() }
@@ -167,6 +171,9 @@ fun ReviewScreen(
                 }
             }
         },
+        isLoading = loadState is ReviewLoad.Loading,
+        errorCause = (loadState as? ReviewLoad.Failed)?.cause,
+        onRetry = reviewViewModel::retryLoad,
         modifier = modifier,
     )
 
@@ -290,6 +297,9 @@ fun ReviewContent(
     onMoveToAccount: (PendingEvent) -> Unit,
     onDismissEvent: (PendingEvent) -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorCause: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val colors = Ledger.colors
     val isEmpty = unconfirmedAccounts.isEmpty() && openEvents.isEmpty()
@@ -344,7 +354,25 @@ fun ReviewContent(
                     }
                 }
 
-                if (isEmpty) {
+                if (isLoading) {
+                    item {
+                        LedgerStatusCard(
+                            title = V3Strings.reviewLoading(language),
+                            cardTag = "review_loading_state",
+                        )
+                    }
+                } else if (errorCause != null) {
+                    item {
+                        LedgerStatusCard(
+                            title = V3Strings.reviewFailed(language),
+                            body = V3Strings.bookFailedBody(language, errorCause),
+                            actionLabel = V3Strings.retry(language),
+                            onAction = onRetry,
+                            cardTag = "review_error_state",
+                            actionTag = "review_retry_btn",
+                        )
+                    }
+                } else if (isEmpty) {
                     item {
                         Surface(
                             shape = LedgerShapes.card,

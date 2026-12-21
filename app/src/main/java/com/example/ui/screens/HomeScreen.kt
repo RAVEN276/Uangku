@@ -57,8 +57,9 @@ import com.example.domain.LedgerEntry
 import com.example.domain.MoneyFormat
 import com.example.domain.RecordDraft
 import com.example.domain.RecordKind
-import com.example.domain.ReportAnalytics
 import com.example.ui.FinanceViewModel
+import com.example.ui.HomeLoad
+import com.example.ui.HomeViewModel
 import com.example.ui.ReviewViewModel
 import com.example.ui.components.ReceiptScannerDialog
 import com.example.ui.design.AmountText
@@ -67,6 +68,7 @@ import com.example.ui.design.Ledger
 import com.example.ui.design.LedgerRow
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStatusCard
 import com.example.ui.design.LedgerType
 import com.example.ui.design.RecordSheet
 import com.example.ui.util.AppStrings
@@ -87,25 +89,23 @@ fun HomeScreen(
     onOpenPlan: () -> Unit = {},
     onOpenReview: () -> Unit = {},
     reviewViewModel: ReviewViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
+    homeViewModel: HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
 ) {
     val language by viewModel.appLanguage.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
-    val accounts by viewModel.allAccounts.collectAsStateWithLifecycle()
-    val balances by viewModel.accountBalances.collectAsStateWithLifecycle()
-    val total by viewModel.totalBalance.collectAsStateWithLifecycle()
-    val transactions by viewModel.allTransactions.collectAsStateWithLifecycle()
-    val transfers by viewModel.allTransfers.collectAsStateWithLifecycle()
-    val budgets by viewModel.allBudgets.collectAsStateWithLifecycle()
     val currency by viewModel.selectedCurrency.collectAsStateWithLifecycle()
     val rate by viewModel.usdToIdrRate.collectAsStateWithLifecycle()
     val reviewCount by reviewViewModel.reviewCount.collectAsStateWithLifecycle()
+    val loadState by homeViewModel.state.collectAsStateWithLifecycle()
 
     val money = remember(currency, rate) { MoneyFormat(currency, rate) }
-    val entries = remember(transactions, transfers, accounts) { LedgerEntries.build(transactions, transfers, accounts) }
     val now = remember { System.currentTimeMillis() }
-    val budgetWarning = remember(transactions, budgets, now) {
-        ReportAnalytics.computeBudgetWarning(transactions, budgets, now)
-    }
+    val ready = loadState as? HomeLoad.Ready
+    val accounts = ready?.accounts.orEmpty()
+    val balances = ready?.balances.orEmpty()
+    val total = ready?.total ?: 0.0
+    val entries = ready?.entries.orEmpty()
+    val budgetWarning = ready?.budgetWarning
     var showRecord by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var scanAccountId by remember { mutableStateOf(DEFAULT_ACCOUNT_ID) }
@@ -127,6 +127,9 @@ fun HomeScreen(
         onOpenPlan = onOpenPlan,
         pendingReviewCount = reviewCount,
         onOpenReview = onOpenReview,
+        isLoading = loadState is HomeLoad.Loading,
+        errorCause = (loadState as? HomeLoad.Failed)?.cause,
+        onRetry = homeViewModel::retryLoad,
     )
 
     if (showRecord) {
@@ -208,6 +211,9 @@ fun HomeContent(
     onOpenPlan: () -> Unit = {},
     pendingReviewCount: Int = 0,
     onOpenReview: () -> Unit = {},
+    isLoading: Boolean = false,
+    errorCause: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val colors = Ledger.colors
     val visibleAccounts = accounts.filter { !it.isArchived }
@@ -225,7 +231,8 @@ fun HomeContent(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = LedgerSpace.contentMaxWidth)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .testTag("home_lazy_list"),
             contentPadding = PaddingValues(bottom = LedgerSpace.xl),
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
         ) {
@@ -255,6 +262,30 @@ fun HomeContent(
                         )
                     }
                 }
+            }
+
+            if (isLoading) {
+                item {
+                    LedgerStatusCard(
+                        title = V3Strings.homeLoading(language),
+                        cardTag = "home_loading_state",
+                    )
+                }
+                return@LazyColumn
+            }
+
+            if (errorCause != null) {
+                item {
+                    LedgerStatusCard(
+                        title = V3Strings.homeFailed(language),
+                        body = V3Strings.bookFailedBody(language, errorCause),
+                        actionLabel = V3Strings.retry(language),
+                        onAction = onRetry,
+                        cardTag = "home_error_state",
+                        actionTag = "home_retry_btn",
+                    )
+                }
+                return@LazyColumn
             }
 
             item {

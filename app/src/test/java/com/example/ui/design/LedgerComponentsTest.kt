@@ -124,7 +124,55 @@ class LedgerComponentsTest {
         rule.onRoot().captureRoboImage(shot("wallet-empty-light-360"))
     }
 
+    @Test
+    fun walletLoadingAndFailedStatesShowCauseAndRetry() {
+        var loading by mutableStateOf(true)
+        var error by mutableStateOf<String?>(null)
+        var retried = 0
+
+        rule.setContent {
+            MyApplicationTheme(darkTheme = false) {
+                WalletContent(
+                    language = "id",
+                    accounts = emptyList(),
+                    balances = emptyMap(),
+                    total = 0.0,
+                    money = money,
+                    onAddAccount = { _, _, _ -> },
+                    isLoading = loading,
+                    errorCause = error,
+                    onRetry = { retried++ },
+                )
+            }
+        }
+        rule.onNodeWithTag("wallet_loading_state").assertExists()
+        rule.onNodeWithText("Memuat rekening").assertExists()
+
+        rule.runOnIdle {
+            loading = false
+            error = "disk penuh"
+        }
+        rule.onNodeWithTag("wallet_error_state").assertExists()
+        rule.onNodeWithText("Database di perangkat mengembalikan galat: disk penuh.").assertExists()
+        rule.onNodeWithTag("wallet_retry_btn").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun walletMedium600dpRenders() {
+        RuntimeEnvironment.setQualifiers("w600dp-h900dp-xxhdpi")
+        rule.setContent {
+            MyApplicationTheme(darkTheme = false) {
+                WalletContent("id", accounts, balances, balances.values.sum(), money, onAddAccount = { _, _, _ -> })
+            }
+        }
+        rule.onAllNodesWithText("Dompet", useUnmergedTree = true)[0].assertExists()
+        rule.onNodeWithText("Tambah rekening").assertHasClickAction()
+    }
+
     @Test fun navCompactLight() = navShot("nav-compact-light", "w360dp-h780dp-xxhdpi", dark = false)
+
+    @Test fun navMedium600dpLight() = navShot("nav-medium-light", "w600dp-h900dp-xxhdpi", dark = false)
 
     @Test fun navCompactDark() = navShot("nav-compact-dark", "w360dp-h780dp-xxhdpi", dark = true)
 

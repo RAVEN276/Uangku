@@ -138,6 +138,14 @@ class ReportScreenTest {
     }
 
     @Test
+    @Config(sdk = [36], qualifiers = "w600dp-h900dp-xhdpi")
+    fun reportMedium600dpRenders() {
+        render(readyState(), dark = false)
+        rule.onNodeWithText("Berapa pemasukan dan pengeluaran bulan ini?").assertExists()
+        rule.onNodeWithTag("report_back_btn").assertExists()
+    }
+
+    @Test
     fun questionTitlesForecastBasisAndTransferNotePresent() {
         var backClicks = 0
         render(readyState(), onBack = { backClicks++ })

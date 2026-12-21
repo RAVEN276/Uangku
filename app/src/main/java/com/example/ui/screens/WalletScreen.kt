@@ -37,22 +37,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Account
 import com.example.data.model.AccountType
 import com.example.domain.AmountKind
 import com.example.domain.MoneyFormat
 import com.example.ui.FinanceViewModel
+import com.example.ui.WalletLoad
+import com.example.ui.WalletViewModel
 import com.example.ui.components.RupiahVisualTransformation
 import com.example.ui.design.AmountText
 import com.example.ui.design.Ledger
 import com.example.ui.design.LedgerRow
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStatusCard
 import com.example.ui.design.LedgerType
 import com.example.ui.util.V3Strings
 
@@ -62,22 +67,27 @@ import com.example.ui.util.V3Strings
  * Data nyata dari database; tidak ada angka contoh.
  */
 @Composable
-fun WalletScreen(viewModel: FinanceViewModel) {
+fun WalletScreen(
+    viewModel: FinanceViewModel,
+    walletViewModel: WalletViewModel = viewModel(),
+) {
     val language by viewModel.appLanguage.collectAsStateWithLifecycle()
-    val accounts by viewModel.allAccounts.collectAsStateWithLifecycle()
-    val balances by viewModel.accountBalances.collectAsStateWithLifecycle()
-    val total by viewModel.totalBalance.collectAsStateWithLifecycle()
     val currency by viewModel.selectedCurrency.collectAsStateWithLifecycle()
     val rate by viewModel.usdToIdrRate.collectAsStateWithLifecycle()
+    val loadState by walletViewModel.state.collectAsStateWithLifecycle()
     val money = remember(currency, rate) { MoneyFormat(currency, rate) }
+    val ready = loadState as? WalletLoad.Ready
 
     WalletContent(
         language = language,
-        accounts = accounts,
-        balances = balances,
-        total = total,
+        accounts = ready?.accounts.orEmpty(),
+        balances = ready?.balances.orEmpty(),
+        total = ready?.total ?: 0.0,
         money = money,
         onAddAccount = { name, type, opening -> viewModel.addAccount(name, type, null, opening) },
+        isLoading = loadState is WalletLoad.Loading,
+        errorCause = (loadState as? WalletLoad.Failed)?.cause,
+        onRetry = walletViewModel::retryLoad,
     )
 }
 
@@ -90,6 +100,9 @@ fun WalletContent(
     money: MoneyFormat,
     onAddAccount: (name: String, type: String, openingBalance: Double) -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorCause: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val colors = Ledger.colors
     var showAdd by remember { mutableStateOf(false) }
@@ -100,7 +113,8 @@ fun WalletContent(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = LedgerSpace.contentMaxWidth)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .testTag("wallet_lazy_list"),
             contentPadding = PaddingValues(bottom = LedgerSpace.xl),
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
         ) {
@@ -114,6 +128,28 @@ fun WalletContent(
                         .padding(top = LedgerSpace.lg)
                         .semantics { heading() },
                 )
+            }
+            if (isLoading) {
+                item {
+                    LedgerStatusCard(
+                        title = V3Strings.walletLoading(language),
+                        cardTag = "wallet_loading_state",
+                    )
+                }
+                return@LazyColumn
+            }
+            if (errorCause != null) {
+                item {
+                    LedgerStatusCard(
+                        title = V3Strings.walletFailed(language),
+                        body = V3Strings.bookFailedBody(language, errorCause),
+                        actionLabel = V3Strings.retry(language),
+                        onAction = onRetry,
+                        cardTag = "wallet_error_state",
+                        actionTag = "wallet_retry_btn",
+                    )
+                }
+                return@LazyColumn
             }
             item {
                 Surface(

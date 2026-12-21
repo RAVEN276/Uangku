@@ -26,9 +26,10 @@ Version 3.0 (`3.0.0-dev`, `versionCode 300`) is a complete rewrite in the cash-b
 | Perlu dicek (`ReviewScreen`) and 3-way notification decision engine + `TransferMatcher` | Done, covered by unit and Robolectric tests |
 | Rencana (budgets, savings goals, recurring bills with local reminders), Laporan, Pengaturan | Done, covered by unit and Robolectric tests |
 | Receipt OCR scanner (updated v3 UI, bundled offline ML Kit model) | Done, covered by unit and Robolectric tests |
-| Legacy v2 cleanup (removed challenges, badges, and unused v2 screens) | Done |
-| APK size and runtime optimization (`LedgerIcons`, `localeFilters`, R8 release config, `flowOn(Dispatchers.Default)`) | Done; debug APK verified |
-| Signed release AAB build, real device/emulator QA, TalkBack, Remove Animations, live bank notification test | Not yet run |
+| Legacy v2 cleanup (removed challenges, badges, unused v2 screens, `ExpressiveComponents.kt`, `ExpressiveShapeTokens`, and 6 unused PNGs in `public/assets/aistudio/`) | Done in this workspace |
+| Explicit `Loading`/`Failed` states with Retry (all data screens) and `fontScale = 2f` / `w600dp` Robolectric tests | Done, verified 2026-12-21 |
+| APK size and runtime optimization (`LedgerIcons`, `localeFilters`, `useLegacyPackaging = true`, `isCrunchPngs = true` on release, `flowOn(Dispatchers.Default)`) | Applied; debug APK (`32.77 MB` / `31.25 MiB`) and R8 (`1` dex, `4.22 MB` raw) verified 2026-12-21 |
+| Signed release AAB/APK, real device/emulator QA, TalkBack, keyboard overlap, Remove Animations, live bank notifications | Not run |
 
 ## What Uangku does
 
@@ -98,23 +99,23 @@ Follows device locale by default (Bahasa Indonesia or English) with manual selec
 
 Optimizations applied in 3.0.0-dev:
 
-- Replaced `material-icons-extended` with 19 lazy-cached vector icons in `LedgerIcons.kt`, and removed unused v2 screens (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`).
-- Added `localeFilters += listOf("en", "id", "in")`, reducing `resources.arsc` from `0.82 MB` to `0.16 MB`.
-- Enabled R8 minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) for `release` builds with keep rules in `app/proguard-rules.pro`.
-- Moved derived flow calculations (`currentMonthIncome`, `currentMonthExpense`, `accountBalances`, `mlInsights`) off the main thread via `flowOn(Dispatchers.Default)` and reused `Calendar` instances during filtering.
+- Replaced `material-icons-extended` with 19 lazy-cached vector icons in `LedgerIcons.kt`, and removed unused v2 files (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`, `ExpressiveComponents.kt`).
+- Added `localeFilters += listOf("en", "id", "in")`, reducing `resources.arsc` from `0.82 MiB` to `0.16 MiB`.
+- Enabled R8 minification (`isMinifyEnabled = true`), resource shrinking (`isShrinkResources = true`), and PNG crunching (`isCrunchPngs = true`) for `release` builds with keep rules in `app/proguard-rules.pro`.
+- Moved derived flow calculations in `FinanceViewModel.kt`, `BookViewModel.kt`, and `PlanViewModel.kt` off the main thread via `flowOn(Dispatchers.Default)`, reused `Calendar` instances during filtering, and avoided calling `extractDueDay` twice per bill.
 
 Measured universal **debug** APK comparison:
 
 | Metric | Before | After |
 | :--- | :--- | :--- |
-| APK file size on disk | `62.68 MB` (`59.78 MiB`) | `32.18 MB` (`30.69 MiB`) |
+| APK file size on disk | `62.68 MB` (`59.78 MiB`) | `32.77 MB` (`31.25 MiB`) |
 | Total compressed payload | `59.76 MiB` (`62.66 MB`) | `32.08 MB` (`30.59 MiB`) |
 | Total uncompressed payload | `102.81 MiB` | `74.71 MB` (`71.25 MiB`) |
 | `classes.dex` (compressed / uncompressed) | `9.93 MiB` / `39.65 MiB` | `6.27 MiB` / `16.50 MiB` |
 | Native `.so` (4 ABIs in APK) | `41.07 MB` (stored raw) | `18.35 MB` (compressed via `useLegacyPackaging = true`) |
 | `resources.arsc` | `0.82 MiB` | `0.16 MiB` |
 
-The remaining size in the universal debug APK comes from unminified debug bytecode (`11.98 MB` compressed across 12 `.dex` files; shrunk by R8 in `release`) and the bundled offline ML Kit OCR native library (`libmlkit_google_ocr_pipeline.so`, `18.35 MB` compressed across 4 ABIs: `x86_64`, `x86`, `arm64-v8a`, `armeabi-v7a`). It is kept bundled so receipt scanning stays 100% offline without network permission. When distributing a **release Android App Bundle (AAB)**, Google Play delivers only one ABI per device (about `4.69 MB` compressed for `arm64-v8a`, `3.68 MB` for `armeabi-v7a`).
+Note: payload row breakdowns above were measured prior to adding `HomeViewModel`, `WalletViewModel`, and `LedgerStatusCard` (debug APK size on disk updated to `32.77 MB` on 2026-12-21). The remaining size in the universal debug APK comes from unminified debug bytecode (`12.00 MB` compressed / `31.52 MB` raw across 12 `.dex` files; shrunk by R8 in `release` to `1` `.dex` of `4.22 MB` raw) and the bundled offline ML Kit OCR native library (`libmlkit_google_ocr_pipeline.so`, `18.35 MB` compressed across 4 ABIs: `x86_64`, `x86`, `arm64-v8a`, `armeabi-v7a`). It is kept bundled so receipt scanning stays 100% offline without network permission. When distributing a **release Android App Bundle (AAB)**, Google Play delivers only one ABI per device (about `4.69 MB` compressed for `arm64-v8a`, `3.68 MB` for `armeabi-v7a`).
 
 ## Technical specifications
 
@@ -141,9 +142,12 @@ Requirements: JDK 21, Android SDK 36.1, and `debug.keystore` in the project root
 ./gradlew :app:bundleRelease          # release AAB (requires release keystore)
 ```
 
-Last verified run: `./gradlew :app:assembleDebug` succeeded and **153 / 153** unit and Robolectric tests passed (0 failures, 0 errors, 0 skipped), covering migrations, balances, notification classification, contrast, motion, date pickers, receipt scanner, language resolution, and all v3 screens.
+Last run on **2026-12-21**:
+- `./gradlew :app:assembleDebug --console=plain`: `BUILD SUCCESSFUL` (`app/build/outputs/apk/debug/app-debug.apk`: `32,770,289` bytes = `32.77 MB` / `31.25 MiB`).
+- `./gradlew :app:testDebugUnitTest --console=plain`: **168 / 168** passed across `25` suites (`0` failed, `0` errors, `0` skipped), read from `app/build/test-results/testDebugUnitTest/TEST-*.xml`.
+- `./gradlew :app:minifyReleaseWithR8 --console=plain`: `BUILD SUCCESSFUL` (`1` `classes.dex`, `4,215,340` bytes = `4.22 MB` / `4.02 MiB` raw).
 
-Not yet verified in this build environment: signed release AAB (R8 output and per-ABI size), real device/emulator rendering and performance, TalkBack, system *Remove animations* toggle, and live bank notification delivery.
+Not run in this build environment: signed release AAB/APK (requires `my-upload-key.jks` and signing env vars), real device/emulator rendering and performance, TalkBack, soft keyboard behavior, system *Remove animations* toggle, and live bank notification delivery.
 
 ## Changelog
 
@@ -153,9 +157,11 @@ Not yet verified in this build environment: signed release AAB (R8 output and pe
 - Room database version 4 with `MIGRATION_3_4` adding `isConfirmed` on `accounts`. Unconfirmed notification-created accounts are excluded from total balance until confirmed.
 - Added 3-way notification classifier (`NotificationDecisionEngine`), `TransferMatcher` (5-minute window, up to Rp10.000 fee difference), `ReviewScreen` (**Perlu dicek**), and 7-day recoverable dismissed alerts.
 - Added device default language support (`AppLanguage.MODE_SYSTEM`, **Follow device** / **Ikuti perangkat**) and Material date pickers across date inputs.
-- Removed legacy v2 saving challenges and badges (preserving historical transaction rows) and deleted unused v2 screens (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`).
-- Optimized APK size and runtime: replaced `material-icons-extended` with `LedgerIcons.kt`, added `localeFilters` (`en`, `id`, `in`), enabled R8 minification and resource shrinking for `release`, and moved heavy derived Flow computations to `Dispatchers.Default`.
-- Reached 153 passing unit and Robolectric tests.
+- Added explicit `Loading` and `Failed` states (with cause and Retry action) via `HomeViewModel`, `WalletViewModel`, `ReviewViewModel.state`, and `LedgerStatusCard`, matching `BookScreen`, `BudgetScreen`, and `ReportScreen`.
+- Removed legacy v2 saving challenges and badges (preserving historical `INCOME` transaction rows), deleted unused v2 files (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`, `ExpressiveComponents.kt`), removed unused `ExpressiveShapeTokens`, and deleted 6 unused PNGs in `public/assets/aistudio/`.
+- Updated bottom navigation and rail to flat Buku Kas style with a `3.dp` indicator bar (`Lead` + `Trail` springs), full day-month-year due dates on recurring bills, and a single-row language selector (`System`/`Sistem`, `Indonesia`, `English`).
+- Optimized APK size and runtime: replaced `material-icons-extended` with `LedgerIcons.kt`, added `localeFilters` (`en`, `id`, `in`), enabled `useLegacyPackaging = true`, added R8 minification, resource shrinking, and PNG crunching for `release`, and moved heavy derived Flow computations to `Dispatchers.Default`.
+- Reached 168 / 168 passing unit and Robolectric tests on 2026-12-21 (`25` suites), including `fontScale = 2f` and `w600dp` checks across v3 screens.
 
 ### Earlier v3 foundation work
 

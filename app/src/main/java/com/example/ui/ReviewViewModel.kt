@@ -16,23 +16,62 @@ import com.example.data.repository.FinanceRepository
 import com.example.domain.NotificationDecisionEngine
 import com.example.service.MyNotificationListenerService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+/** Keadaan pemuatan antrean Perlu dicek: pembacaan database lokal bisa belum selesai atau gagal. */
+sealed interface ReviewLoad {
+    data object Loading : ReviewLoad
+    data class Ready(
+        val accounts: List<Account>,
+        val unconfirmedAccounts: List<Account>,
+        val openEvents: List<PendingEvent>,
+    ) : ReviewLoad
+
+    data class Failed(val cause: String) : ReviewLoad
+}
+
 /**
  * ViewModel antrean Perlu dicek (Tahap 5).
  * Dipisahkan dari FinanceViewModel agar berkas lama tidak membengkak.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReviewViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = FinanceRepository(AppDatabase.getDatabase(application).financeDao())
     private val prefs = application.getSharedPreferences("uangku_prefs", Context.MODE_PRIVATE)
+    private val retry = MutableStateFlow(0)
+
+    val state: StateFlow<ReviewLoad> = retry
+        .flatMapLatest {
+            combine(repository.allAccounts, repository.openPendingEvents) { accounts, events ->
+                ReviewLoad.Ready(
+                    accounts = accounts,
+                    unconfirmedAccounts = accounts.filter { !it.isArchived && !it.isConfirmed },
+                    openEvents = events,
+                ) as ReviewLoad
+            }
+                .flowOn(Dispatchers.Default)
+                .onStart { emit(ReviewLoad.Loading) }
+                .catch { emit(ReviewLoad.Failed(it.message ?: it::class.java.simpleName)) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewLoad.Loading)
+
+    fun retryLoad() {
+        retry.value += 1
+    }
 
     val allAccounts: StateFlow<List<Account>> = repository.allAccounts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

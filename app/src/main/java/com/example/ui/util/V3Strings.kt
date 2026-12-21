@@ -654,4 +654,18 @@ object V3Strings {
     fun reviewTransferSave(lang: String) = if (en(lang)) "Record transfer" else "Catat transfer"
     fun reviewOpeningBalanceDialogTitle(lang: String, name: String) =
         if (en(lang)) "Opening balance for $name" else "Saldo awal $name"
+
+    // Status muat dan galat untuk Beranda, Dompet, dan Perlu dicek
+    fun homeLoading(lang: String) =
+        if (en(lang)) "Loading balance and entries" else "Memuat saldo dan catatan"
+    fun homeFailed(lang: String) =
+        if (en(lang)) "Home data could not be read" else "Data Beranda belum bisa dibaca"
+    fun walletLoading(lang: String) =
+        if (en(lang)) "Loading accounts" else "Memuat rekening"
+    fun walletFailed(lang: String) =
+        if (en(lang)) "Accounts could not be read" else "Daftar rekening belum bisa dibaca"
+    fun reviewLoading(lang: String) =
+        if (en(lang)) "Loading review queue" else "Memuat antrean Perlu dicek"
+    fun reviewFailed(lang: String) =
+        if (en(lang)) "Review queue could not be read" else "Antrean Perlu dicek belum bisa dibaca"
 }

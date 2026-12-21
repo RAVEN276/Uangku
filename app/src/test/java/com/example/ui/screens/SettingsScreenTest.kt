@@ -162,6 +162,15 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun settingsMedium600dpRenders() {
+        RuntimeEnvironment.setQualifiers("w600dp-h900dp-xxhdpi")
+        render(dark = false)
+        rule.onNodeWithText("Pengaturan").assertExists()
+        rule.onNodeWithTag("settings_lazy_list").performScrollToNode(hasTestTag("language_toggle_english"))
+        rule.onNodeWithTag("language_toggle_english").assertExists()
+    }
+
+    @Test
     fun aboutSectionIsHonestAboutUnencryptedDatabaseAndVersion() {
         render()
         rule.onNodeWithTag("settings_lazy_list").performScrollToNode(hasText("Tentang"))

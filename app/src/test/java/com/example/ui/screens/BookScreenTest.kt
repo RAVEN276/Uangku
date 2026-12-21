@@ -238,4 +238,12 @@ class BookScreenTest {
         rule.onNodeWithTag("book_open_reports_btn").performClick()
         assertEquals(1, opened)
     }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w600dp-h900dp-xhdpi")
+    fun listMedium600dpRenders() {
+        content(ready)
+        rule.onNodeWithText("Hari ini").assertExists()
+        rule.onNodeWithTag("book_open_reports_btn").assertExists()
+    }
 }

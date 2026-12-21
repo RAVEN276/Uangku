@@ -2,10 +2,13 @@ package com.example.ui.screens
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
@@ -245,6 +248,59 @@ class PlanScreenTest {
         rule.onNodeWithTag("plan_empty_goals").assertIsDisplayed()
         rule.onNodeWithTag("plan_filter_budgets").performClick()
         rule.onNodeWithTag("plan_budget_card_ALL").assertIsDisplayed()
+    }
+
+    @Test
+    fun planFont200RendersBudgetsGoalsAndBills() {
+        val ready = PlanLoad.Ready(
+            budgets = listOf(PlanBudgetItem(Budget("Makanan", 500_000.0), 380_000.0, 120_000.0, 76, false)),
+            savingGoals = listOf(
+                PlanSavingGoalItem(
+                    goal = SavingGoal(1, "Dana darurat", 2_000_000.0, 600_000.0, "Des 2026", "Lainnya"),
+                    linkedAccount = sampleAccounts[1],
+                    collectedAmount = 600_000.0,
+                    percent = 30,
+                ),
+            ),
+            recurringBills = listOf(
+                PlanRecurringBillItem(
+                    bill = RecurringBill(10, "Internet rumah", 350_000.0, "Sewa", "Bulanan", "Tanggal 10", 0L),
+                    isPaidThisCycle = false,
+                    dueDay = 10,
+                ),
+            ),
+            activeAccounts = sampleAccounts,
+            accountBalances = mapOf(1 to 500_000.0, 2 to 600_000.0),
+        )
+        rule.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
+                PlanHost(state = ready)
+            }
+        }
+        scrollToTag("plan_budget_card_Makanan")
+        rule.onNodeWithTag("plan_budget_card_Makanan").assertExists()
+        scrollToTag("plan_goal_deposit_1")
+        rule.onNodeWithTag("plan_goal_deposit_1").assertExists()
+        scrollToTag("plan_bill_pay_10")
+        rule.onNodeWithTag("plan_bill_pay_10").assertExists()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w600dp-h900dp-xhdpi")
+    fun planMedium600dpRenders() {
+        val ready = PlanLoad.Ready(
+            budgets = listOf(PlanBudgetItem(Budget("ALL", 1_000_000.0), 200_000.0, 800_000.0, 20, false)),
+            savingGoals = emptyList(),
+            recurringBills = emptyList(),
+            activeAccounts = sampleAccounts,
+            accountBalances = mapOf(1 to 500_000.0),
+        )
+        rule.setContent {
+            PlanHost(state = ready)
+        }
+        rule.onNodeWithTag("plan_budget_card_ALL").assertIsDisplayed()
+        rule.onNodeWithTag("plan_empty_goals").assertExists()
     }
 
     @Composable

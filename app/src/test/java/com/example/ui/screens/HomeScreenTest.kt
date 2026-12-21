@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
@@ -232,5 +235,51 @@ class HomeScreenTest {
         rule.onNodeWithText("BCA").performClick()
         rule.onNodeWithTag("record_scan_receipt_btn").performClick()
         assertEquals(2, scannedAccountId)
+    }
+
+    @Test
+    fun loadingAndFailedStatesShowCauseAndRetry() {
+        var loading by mutableStateOf(true)
+        var error by mutableStateOf<String?>(null)
+        var retried = 0
+        rule.setContent {
+            MyApplicationTheme(darkTheme = false) {
+                HomeContent(
+                    language = "id",
+                    userName = "Budi",
+                    accounts = emptyList(),
+                    balances = emptyMap(),
+                    total = 0.0,
+                    entries = emptyList(),
+                    money = money,
+                    now = now,
+                    onRecord = {},
+                    onOpenSettings = {},
+                    onOpenBook = {},
+                    isLoading = loading,
+                    errorCause = error,
+                    onRetry = { retried++ },
+                )
+            }
+        }
+        rule.onNodeWithTag("home_loading_state").assertExists()
+        rule.onNodeWithText("Memuat saldo dan catatan").assertExists()
+
+        rule.runOnIdle {
+            loading = false
+            error = "disk penuh"
+        }
+        rule.onNodeWithTag("home_error_state").assertExists()
+        rule.onNodeWithText("Database di perangkat mengembalikan galat: disk penuh.").assertExists()
+        rule.onNodeWithTag("home_retry_btn").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w600dp-h900dp-xhdpi")
+    fun homeMedium600dpRenders() {
+        content(dark = false)
+        rule.onNodeWithTag("home_open_reports_btn").assertExists()
+        rule.onAllNodesWithText("Catat")[0].assertHasClickAction()
     }
 }
