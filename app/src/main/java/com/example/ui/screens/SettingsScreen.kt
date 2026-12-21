@@ -241,7 +241,7 @@ fun SettingsScreen(
             showMessage(V3Strings.settingsRateUpdated(language, formatted))
         },
         onBackupJson = {
-            viewModel.exportBackupJson(context) { path ->
+            settingsViewModel.exportFullBackupJson(context) { path ->
                 val msg = if (path != null) {
                     AppStrings.backupSaved(language, path)
                 } else {
@@ -286,9 +286,28 @@ fun SettingsScreen(
             onDismiss = { pendingRestoreUri = null },
             onConfirm = {
                 pendingRestoreUri = null
-                viewModel.importBackupJson(uri) { result ->
+                settingsViewModel.importFullBackupJson(uri) { result ->
                     val msg = result.fold(
-                        onSuccess = { count -> AppStrings.restoreDone(language, count) },
+                        onSuccess = { summary ->
+                            summary.settings?.let { s ->
+                                s.userName?.takeIf { it.isNotBlank() }?.let { viewModel.setUserName(it) }
+                                s.themeDark?.let { viewModel.setTheme(it) }
+                                s.dynamicColorEnabled?.let { viewModel.setDynamicColor(it) }
+                                s.languageMode?.let { viewModel.setLanguage(it) }
+                                s.selectedCurrency?.let { viewModel.setCurrency(it) }
+                                s.usdToIdrRate?.takeIf { it > 0.0 }?.let { viewModel.setUsdRate(it) }
+                                s.bankNotificationEnabled?.let { viewModel.setBankNotificationEnabled(it) }
+                            }
+                            val msgLang = summary.settings?.languageMode
+                                ?.takeIf { it == "id" || it == "en" }
+                                ?: language
+                            V3Strings.settingsRestoreSummary(
+                                lang = msgLang,
+                                txCount = summary.transactions,
+                                accountCount = summary.accounts,
+                                withSettings = summary.settings != null,
+                            )
+                        },
                         onFailure = { error -> error.message ?: AppStrings.restoreFailed(language) },
                     )
                     showMessage(msg)

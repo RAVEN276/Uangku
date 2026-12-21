@@ -234,9 +234,9 @@ object AppStrings {
     fun backupFailed(lang: String): String = if (isEn(lang)) "Could not save the backup file." else "Cadangan gagal disimpan."
     fun restoreConfirmTitle(lang: String): String = if (isEn(lang)) "Replace current data?" else "Ganti data yang sekarang?"
     fun restoreConfirmBody(lang: String): String = if (isEn(lang))
-        "All transactions, budgets, savings goals, and recurring bills on this device will be replaced by the backup file. This cannot be undone."
+        "All accounts, transactions, transfers, budgets, savings goals, recurring bills, notification queue, and app settings on this device will be replaced by the backup file. Your PIN lock stays unchanged. This cannot be undone."
     else
-        "Semua transaksi, anggaran, target menabung, dan tagihan rutin di perangkat ini akan diganti isi berkas cadangan. Tindakan ini tidak bisa dibatalkan."
+        "Seluruh rekening, transaksi, transfer, anggaran, target menabung, tagihan rutin, antrean notifikasi, dan pengaturan di perangkat ini akan diganti isi berkas cadangan. Kunci PIN tidak diubah. Tindakan ini tidak bisa dibatalkan."
     fun restoreConfirmAction(lang: String): String = if (isEn(lang)) "Replace" else "Ganti"
     fun restoreDone(lang: String, count: Int): String = if (isEn(lang)) "Restored $count transactions." else "Berhasil memulihkan $count transaksi."
     fun restoreFailed(lang: String): String = if (isEn(lang)) "Could not restore the backup." else "Cadangan gagal dipulihkan."

@@ -370,12 +370,18 @@ object V3Strings {
     fun settingsBackupSection(lang: String) = if (en(lang)) "Backup" else "Cadangan"
     fun settingsBackupJsonTitle(lang: String) = if (en(lang)) "Back up to JSON" else "Cadangkan (JSON)"
     fun settingsBackupJsonSubtitle(lang: String) =
-        if (en(lang)) "Save accounts, entries, transfers, budgets, goals, and bills to Downloads."
-        else "Simpan rekening, catatan, transfer, anggaran, target, dan tagihan ke folder Download."
+        if (en(lang)) "Save all records, review queue, and app settings to Downloads. PIN lock stays on this device."
+        else "Simpan seluruh data, antrean notifikasi, dan pengaturan ke folder Download. Kunci PIN tetap di perangkat."
     fun settingsRestoreJsonTitle(lang: String) = if (en(lang)) "Restore from JSON" else "Pulihkan dari JSON"
     fun settingsRestoreJsonSubtitle(lang: String) =
-        if (en(lang)) "Replace local records from a backup file. PIN and settings are not overwritten."
-        else "Ganti catatan lokal dengan berkas cadangan. PIN dan pengaturan tidak ikut."
+        if (en(lang)) "Replace local records and settings from a backup file. Supports older v1 and v2 backups; PIN is not overwritten."
+        else "Ganti seluruh data dan pengaturan dari berkas cadangan. Mendukung format lama v1/v2; kunci PIN tidak ditimpa."
+    fun settingsRestoreSummary(lang: String, txCount: Int, accountCount: Int, withSettings: Boolean): String = when {
+        withSettings && en(lang) -> "Restored $txCount entries, $accountCount accounts, and app settings. PIN lock was kept unchanged."
+        withSettings -> "Berhasil memulihkan $txCount transaksi, $accountCount rekening, dan pengaturan. Kunci PIN tidak diubah."
+        en(lang) -> "Restored $txCount entries and $accountCount accounts."
+        else -> "Berhasil memulihkan $txCount transaksi dan $accountCount rekening."
+    }
     fun settingsExportCsvTitle(lang: String) = if (en(lang)) "Export CSV" else "Ekspor CSV"
     fun settingsExportCsvSubtitle(lang: String) =
         if (en(lang)) "Save entries and transfers as a CSV table in Downloads."
