@@ -28,8 +28,9 @@ Version 3.0 (`3.0.0-dev`, `versionCode 300`) is a complete rewrite in the cash-b
 | Receipt OCR scanner (updated v3 UI, bundled offline ML Kit model) | Done, covered by unit and Robolectric tests |
 | Legacy v2 cleanup (removed challenges, badges, unused v2 screens, `ExpressiveComponents.kt`, `ExpressiveShapeTokens`, and 6 unused PNGs in `public/assets/aistudio/`) | Done in this workspace |
 | Explicit `Loading`/`Failed` states with Retry (all data screens) and `fontScale = 2f` / `w600dp` Robolectric tests | Done, verified 2026-12-21 |
-| APK size and runtime optimization (`LedgerIcons`, `localeFilters`, `useLegacyPackaging = true`, `isCrunchPngs = true` on release, `flowOn(Dispatchers.Default)`) | Applied; debug APK (`32.77 MB` / `31.25 MiB`) and R8 (`1` dex, `4.22 MB` raw) verified 2026-12-21 |
-| Signed release AAB/APK, real device/emulator QA, TalkBack, keyboard overlap, Remove Animations, live bank notifications | Not run |
+| Full JSON backup v3 (`FullBackupCodec`: all Room tables including `isConfirmed` and `pending_events`, plus app settings; excludes PIN credentials) | Done, backward compatible with v1/v2, verified 2026-12-21 |
+| APK size and runtime optimization (`LedgerIcons`, `localeFilters`, `useLegacyPackaging = true`, `isCrunchPngs = true` on release, `flowOn(Dispatchers.Default)`) | Applied; debug APK (`32.77 MB` / `31.25 MiB`) and R8 (`1` dex, `4.22 MB` raw) verified 2026-12-21 before backup v3 |
+| Signed release AAB/APK, post-backup-v3 `minifyReleaseWithR8`, real device/emulator QA, TalkBack, keyboard overlap, Remove Animations, live bank notifications, JSON picker round-trip on device | Not run |
 
 ## What Uangku does
 
@@ -44,7 +45,7 @@ Uangku keeps a cash ledger on your phone. Records are stored locally in Room, an
 - Uses Material date pickers instead of raw text fields for dates, with contextual notification scheduling where applicable.
 - Tracks monthly totals, category budgets, savings targets, and recurring bills with local reminders.
 - Projects the next 7 days of spending with Holt's Double Exponential Smoothing and computes a 0 to 100 health score locally.
-- Exports multi-page PDF statements, CSV, and JSON backups (format 2, backward compatible with format 1).
+- Exports multi-page PDF statements, CSV, and full JSON backups (format 3 including accounts with `isConfirmed`, notification queue, and app settings; backward compatible with formats 1 and 2; PIN credentials stay on device).
 - Follows the device language by default (**Follow device** / **Ikuti perangkat**), with manual override for Bahasa Indonesia and English.
 
 ## Design direction for 3.0
@@ -77,8 +78,8 @@ Category and daily budgets with numeric remaining indicators, savings targets, a
 Monthly breakdown, 4-month comparisons, dominant categories, 7-day local forecast (Holt's Double Exponential Smoothing), and 0 to 100 health score. Transfers are excluded from income and expense totals.
 
 ### Export and backup
-- Multi-page PDF statements, Excel-ready CSV, and JSON backup (format 2 with accounts, transfers, and `accountId`; format 1 backups still restore).
-- JSON restore validates the whole file before replacing data in a single database transaction. PIN and preferences are not included in backups.
+- Multi-page PDF statements, Excel-ready CSV, and full JSON backup (format 3 via `FullBackupCodec` covering all Room tables including `accounts.isConfirmed` and `pending_events`, plus app settings such as nickname, onboarding state, dark theme, dynamic color, language, currency, USD rate, notification listener toggle, muted packages, goal-to-account links, goal target dates, and goal/bill reminder toggles; formats 1 and 2 still restore).
+- JSON restore validates the whole file before replacing data in a single database transaction and updates live app preferences immediately. Screen-lock credentials (PIN hash/salt, lockout counters, and biometric toggle) are intentionally excluded so backup files in Downloads never expose a 4-digit PIN hash.
 
 ### PIN and biometric lock
 - 4-digit PIN stored as a salted PBKDF2 hash, plus AndroidX Biometric.
@@ -143,11 +144,11 @@ Requirements: JDK 21, Android SDK 36.1, and `debug.keystore` in the project root
 ```
 
 Last run on **2026-12-21**:
-- `./gradlew :app:assembleDebug --console=plain`: `BUILD SUCCESSFUL` (`app/build/outputs/apk/debug/app-debug.apk`: `32,770,289` bytes = `32.77 MB` / `31.25 MiB`).
-- `./gradlew :app:testDebugUnitTest --console=plain`: **168 / 168** passed across `25` suites (`0` failed, `0` errors, `0` skipped), read from `app/build/test-results/testDebugUnitTest/TEST-*.xml`.
-- `./gradlew :app:minifyReleaseWithR8 --console=plain`: `BUILD SUCCESSFUL` (`1` `classes.dex`, `4,215,340` bytes = `4.22 MB` / `4.02 MiB` raw).
+- `./gradlew :app:testDebugUnitTest --console=plain`: **174 / 174** passed across `26` suites (`0` failed, `0` errors, `0` skipped), including 6 tests for `FullBackupCodec` v3, read from `app/build/test-results/testDebugUnitTest/TEST-*.xml`.
+- `compile_applet` (debug build after full backup v3): `BUILD SUCCESSFUL`.
+- Earlier on 2026-12-21 (before adding `FullBackupCodec` v3): `./gradlew :app:assembleDebug --console=plain` produced `app-debug.apk` at `32,770,289` bytes (`32.77 MB` / `31.25 MiB`), and `./gradlew :app:minifyReleaseWithR8 --console=plain` produced `1` `classes.dex` (`4,215,340` bytes = `4.22 MB` / `4.02 MiB` raw).
 
-Not run in this build environment: signed release AAB/APK (requires `my-upload-key.jks` and signing env vars), real device/emulator rendering and performance, TalkBack, soft keyboard behavior, system *Remove animations* toggle, and live bank notification delivery.
+Not run in this build environment: signed release AAB/APK (requires `my-upload-key.jks` and signing env vars), `minifyReleaseWithR8` after backup v3, real device/emulator rendering and performance, TalkBack, soft keyboard behavior, system *Remove animations* toggle, live bank notification delivery, and Android file-picker JSON export/import on a physical device.
 
 ## Changelog
 
@@ -155,13 +156,14 @@ Not run in this build environment: signed release AAB/APK (requires `my-upload-k
 
 - Complete v3 cash-book UI across Beranda, Catat, Buku, Dompet, Perlu dicek, Rencana, Laporan, Pengaturan, Onboarding, Lock screen, and Receipt OCR scanner.
 - Room database version 4 with `MIGRATION_3_4` adding `isConfirmed` on `accounts`. Unconfirmed notification-created accounts are excluded from total balance until confirmed.
+- Upgraded JSON backup/restore to format 3 (`FullBackupCodec` + `SettingsViewModel`): exports and restores all Room tables (including `isConfirmed` and `pending_events`) plus app settings, goal links, and reminder toggles while keeping PIN credentials strictly on the device; backward compatible with v1 and v2.
 - Added 3-way notification classifier (`NotificationDecisionEngine`), `TransferMatcher` (5-minute window, up to Rp10.000 fee difference), `ReviewScreen` (**Perlu dicek**), and 7-day recoverable dismissed alerts.
 - Added device default language support (`AppLanguage.MODE_SYSTEM`, **Follow device** / **Ikuti perangkat**) and Material date pickers across date inputs.
 - Added explicit `Loading` and `Failed` states (with cause and Retry action) via `HomeViewModel`, `WalletViewModel`, `ReviewViewModel.state`, and `LedgerStatusCard`, matching `BookScreen`, `BudgetScreen`, and `ReportScreen`.
 - Removed legacy v2 saving challenges and badges (preserving historical `INCOME` transaction rows), deleted unused v2 files (`DashboardScreen.kt`, `TransactionsScreen.kt`, `LockerSpeedDialMenu.kt`, `ExpressiveComponents.kt`), removed unused `ExpressiveShapeTokens`, and deleted 6 unused PNGs in `public/assets/aistudio/`.
 - Updated bottom navigation and rail to flat Buku Kas style with a `3.dp` indicator bar (`Lead` + `Trail` springs), full day-month-year due dates on recurring bills, and a single-row language selector (`System`/`Sistem`, `Indonesia`, `English`).
 - Optimized APK size and runtime: replaced `material-icons-extended` with `LedgerIcons.kt`, added `localeFilters` (`en`, `id`, `in`), enabled `useLegacyPackaging = true`, added R8 minification, resource shrinking, and PNG crunching for `release`, and moved heavy derived Flow computations to `Dispatchers.Default`.
-- Reached 168 / 168 passing unit and Robolectric tests on 2026-12-21 (`25` suites), including `fontScale = 2f` and `w600dp` checks across v3 screens.
+- Reached 174 / 174 passing unit and Robolectric tests on 2026-12-21 (`26` suites), including `fontScale = 2f`, `w600dp`, and `FullBackupCodec` v3 tests.
 
 ### Earlier v3 foundation work
 
