@@ -139,7 +139,7 @@ class MyNotificationListenerService : NotificationListenerService() {
         }
     }
 
-    private suspend fun handleDecision(
+    internal suspend fun handleDecision(
         packageName: String,
         title: String,
         body: String,
@@ -170,9 +170,12 @@ class MyNotificationListenerService : NotificationListenerService() {
         val amount = decision.amount ?: return
         val accounts = repo.getAccounts()
         val matchedAccount = findAccountForNotification(accounts, decision.providerKey, decision.bankSource)
+        val createdNewAccount: Boolean
         val accountId = if (matchedAccount != null) {
+            createdNewAccount = false
             matchedAccount.id
         } else {
+            createdNewAccount = true
             // Rekening dari notifikasi dibuat otomatis sebagai belum dikonfirmasi (Keputusan pemilik #4)
             repo.insertAccount(
                 Account(
@@ -186,6 +189,7 @@ class MyNotificationListenerService : NotificationListenerService() {
                 )
             ).toInt()
         }
+        val accountName = matchedAccount?.name ?: decision.bankSource
 
         val windowMs = NotificationDecisionEngine.TRANSFER_MATCH_WINDOW_MS
         val openPending = repo.getOpenPendingEventsList()
@@ -209,7 +213,7 @@ class MyNotificationListenerService : NotificationListenerService() {
         if (match != null) {
             val fromName = accounts.firstOrNull { it.id == match.fromAccountId }?.name ?: decision.bankSource
             val toName = accounts.firstOrNull { it.id == match.toAccountId }?.name ?: decision.bankSource
-            repo.insertTransfer(
+            val transferId = repo.insertTransferReturningId(
                 Transfer(
                     fromAccountId = match.fromAccountId,
                     toAccountId = match.toAccountId,
@@ -219,19 +223,35 @@ class MyNotificationListenerService : NotificationListenerService() {
                     note = "$fromName ke $toName",
                     source = TransferSource.NOTIFICATION,
                 )
-            )
+            ).toInt()
             match.matchedPendingEvent?.let { prev ->
                 repo.updatePendingEvent(prev.copy(status = PendingStatus.CONFIRMED))
             }
             match.matchedTransaction?.let { prevTx ->
                 repo.deleteTransaction(prevTx)
             }
+            TransactionNotifier.notifyTransferRecorded(
+                context = applicationContext,
+                transferId = transferId,
+                fromName = fromName,
+                toName = toName,
+                amount = match.amount,
+                fee = match.fee,
+                cancelledTransactionId = match.matchedTransaction?.id,
+            )
+            if (createdNewAccount || match.matchedPendingEvent != null) {
+                TransactionNotifier.syncReviewNotificationFromDb(
+                    context = applicationContext,
+                    hasNewItem = createdNewAccount,
+                    repository = repo,
+                )
+            }
             Log.d(TAG, "Matched notification transfer: ${match.fromAccountId} -> ${match.toAccountId} | ${match.amount} fee=${match.fee}")
             return
         }
 
         if (decision.outcome == NotificationOutcome.RECORD_AUTO && (direction == "INCOME" || direction == "EXPENSE")) {
-            repo.insertTransaction(
+            val txId = repo.insertTransactionReturningId(
                 Transaction(
                     title = decision.title,
                     amount = amount,
@@ -241,7 +261,21 @@ class MyNotificationListenerService : NotificationListenerService() {
                     bankSource = decision.bankSource,
                     accountId = accountId,
                 )
+            ).toInt()
+            TransactionNotifier.notifyTransactionRecorded(
+                context = applicationContext,
+                txId = txId,
+                type = direction,
+                amount = amount,
+                accountName = accountName,
             )
+            if (createdNewAccount) {
+                TransactionNotifier.syncReviewNotificationFromDb(
+                    context = applicationContext,
+                    hasNewItem = true,
+                    repository = repo,
+                )
+            }
             Log.d(TAG, "Recorded bank notification transaction: ${decision.bankSource} | $direction | $amount")
         } else {
             repo.insertPendingEvent(
@@ -255,6 +289,11 @@ class MyNotificationListenerService : NotificationListenerService() {
                     confidence = decision.confidence,
                     status = PendingStatus.OPEN,
                 )
+            )
+            TransactionNotifier.syncReviewNotificationFromDb(
+                context = applicationContext,
+                hasNewItem = true,
+                repository = repo,
             )
             Log.d(TAG, "Queued uncertain notification for review: ${decision.bankSource} | $direction | $amount")
         }

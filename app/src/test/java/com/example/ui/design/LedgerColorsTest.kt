@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
 
-/** Memastikan pasangan warna di DESIGN.md lolos WCAG AA, dihitung dengan rumus, bukan dikira-kira. */
+/** Memastikan seluruh pasangan warna tema kobalt-kuning-tinta (termasuk lembut gelap turunan) lolos WCAG AA. */
 class LedgerColorsTest {
 
     private fun lin(c: Int): Double {
@@ -45,16 +45,37 @@ class LedgerColorsTest {
         for ((surfaceName, surface) in listOf("paper" to c.paper, "card" to c.card, "cardPressed" to c.cardPressed)) {
             assertText("$label ink/$surfaceName", c.ink, surface)
             assertText("$label inkMuted/$surfaceName", c.inkMuted, surface)
-            assertText("$label green/$surfaceName", c.green, surface)
-            assertText("$label stamp/$surfaceName", c.stamp, surface)
+            assertText("$label cobalt/$surfaceName", c.cobalt, surface)
+            assertText("$label income(green)/$surfaceName", c.green, surface)
+            assertText("$label red(stamp)/$surfaceName", c.stamp, surface)
             assertNonText("$label leader/$surfaceName", c.leader, surface)
         }
+        // Pita kepala & aksi utama
+        assertText("$label onCobalt/cobalt", c.onCobalt, c.cobalt)
+        assertText("$label onHeaderBg/headerBg", c.onHeaderBg, c.headerBg)
+        assertText("$label ink/cobaltSoft", c.ink, c.cobaltSoft)
+        assertText("$label cobalt/cobaltSoft", c.cobalt, c.cobaltSoft)
+
+        // Sorotan kuning (selalu teks tinta/gelap)
+        assertText("$label onYellow/yellow", c.onYellow, c.yellow)
+        assertText("$label ink/yellowSoft", c.ink, c.yellowSoft)
+        if (c.isDark) {
+            assertText("$label yellow/paper", c.yellow, c.paper)
+            assertText("$label yellow/card", c.yellow, c.card)
+            assertText("$label yellow/yellowSoft", c.yellow, c.yellowSoft)
+        }
+
+        // Pemasukan (hijau)
         assertText("$label onGreen/green", c.onGreen, c.green)
-        assertText("$label onStamp/stamp", c.onStamp, c.stamp)
         assertText("$label onGreenContainer/greenContainer", c.onGreenContainer, c.greenContainer)
-        assertText("$label onStampContainer/stampContainer", c.onStampContainer, c.stampContainer)
         assertText("$label ink/greenContainer", c.ink, c.greenContainer)
-        assertNonText("$label green icon/greenContainer", c.green, c.greenContainer)
+        assertText("$label green/greenContainer", c.green, c.greenContainer)
+
+        // Bahaya (merah)
+        assertText("$label onStamp/stamp", c.onStamp, c.stamp)
+        assertText("$label onStampContainer/stampContainer", c.onStampContainer, c.stampContainer)
+        assertText("$label ink/stampContainer", c.ink, c.stampContainer)
+        assertText("$label stamp/stampContainer", c.stamp, c.stampContainer)
     }
 
     @Test fun lightPaletteMeetsAA() = check("light", LightLedgerColors)
@@ -67,8 +88,19 @@ class LedgerColorsTest {
     }
 
     @Test
+    fun radiusScaleMatchesCobaltTheme() {
+        assertTrue(LedgerRadius.chip.value == 4f)
+        assertTrue(LedgerRadius.field.value == 6f)
+        assertTrue(LedgerRadius.button.value == 6f)
+        assertTrue(LedgerRadius.card.value == 12f)
+        assertTrue(LedgerRadius.sheet.value == 16f)
+        assertTrue(LedgerStroke.border.value == 2f)
+        assertTrue(LedgerStroke.shadowOffset.value == 4f)
+    }
+
+    @Test
     fun dynamicLightPaletteFollowsDynamicSchemeAndMeetsAA() {
-        val cobaltScheme = lightColorScheme(
+        val scheme = lightColorScheme(
             primary = Color(0xFF1D4ED8),
             onPrimary = Color(0xFFFFFFFF),
             primaryContainer = Color(0xFFDBEAFE),
@@ -83,17 +115,17 @@ class LedgerColorsTest {
             outline = Color(0xFF64748B),
             outlineVariant = Color(0xFFCBD5E1),
         )
-        val dynamic = dynamicLedgerColors(darkTheme = false, scheme = cobaltScheme)
+        val dynamic = dynamicLedgerColors(darkTheme = false, scheme = scheme)
         check("dynamic-light", dynamic)
-        assertNotEquals(LightLedgerColors.green, dynamic.green)
+        assertNotEquals(LightLedgerColors.cobalt, dynamic.cobalt)
         assertNotEquals(LightLedgerColors.paper, dynamic.paper)
-        assertNotEquals(LightLedgerColors.greenContainer, dynamic.greenContainer)
+        assertNotEquals(LightLedgerColors.cobaltSoft, dynamic.cobaltSoft)
     }
 
     @Test
     fun dynamicDarkPaletteFollowsDynamicSchemeAndMeetsAA() {
-        val indigoScheme = darkColorScheme(
-            primary = Color(0xFF93C5FD),
+        val scheme = darkColorScheme(
+            primary = Color(0xFFA5B4FC),
             onPrimary = Color(0xFF0F172A),
             primaryContainer = Color(0xFF1E3A8A),
             onPrimaryContainer = Color(0xFFDBEAFE),
@@ -106,10 +138,10 @@ class LedgerColorsTest {
             outline = Color(0xFF64748B),
             outlineVariant = Color(0xFF334155),
         )
-        val dynamic = dynamicLedgerColors(darkTheme = true, scheme = indigoScheme)
+        val dynamic = dynamicLedgerColors(darkTheme = true, scheme = scheme)
         check("dynamic-dark", dynamic)
-        assertNotEquals(DarkLedgerColors.green, dynamic.green)
+        assertNotEquals(DarkLedgerColors.cobalt, dynamic.cobalt)
         assertNotEquals(DarkLedgerColors.paper, dynamic.paper)
-        assertNotEquals(DarkLedgerColors.greenContainer, dynamic.greenContainer)
+        assertNotEquals(DarkLedgerColors.cobaltSoft, dynamic.cobaltSoft)
     }
 }

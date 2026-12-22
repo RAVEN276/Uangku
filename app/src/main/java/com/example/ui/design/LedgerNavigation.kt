@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -91,9 +92,9 @@ enum class LedgerDestination(val route: String, val icon: ImageVector, val inBar
 }
 
 /**
- * Kerangka navigasi v3 bergaya buku kas (datar, tanpa pil kapsul M3).
- * Di bawah 600dp: bilah bawah dengan garis penanda hijau di atas tab aktif (pegas Lead+Trail).
- * 600dp ke atas: rel di kiri dengan garis penanda vertikal di sisi kanan tab aktif.
+ * Kerangka navigasi v3 tema kobalt-kuning-tinta (empat segmen rata, tanpa pil kapsul M3).
+ * Di bawah 600dp: bilah bawah bergaris atas 2dp tinta; segmen aktif terisi biru kobalt dengan teks terang.
+ * 600dp ke atas: rel samping kiri dengan gaya yang sama.
  */
 @Composable
 fun LedgerScaffold(
@@ -132,7 +133,7 @@ fun LedgerScaffold(
                     language = language,
                     onSelect = onSelect,
                 )
-                VerticalDivider(thickness = 1.dp, color = colors.rule)
+                VerticalDivider(thickness = LedgerStroke.border, color = colors.ink)
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                     body(Modifier.fillMaxSize().widthIn(max = 960.dp))
                 }
@@ -170,9 +171,8 @@ private fun LedgerBottomBar(
 
     val anchorIndex = if (selectedIndex >= 0) selectedIndex else lastIndex
     val step = 1f / count
-    val inset = step * 0.14f
-    val targetLeft = anchorIndex * step + inset
-    val targetRight = (anchorIndex + 1) * step - inset
+    val targetLeft = anchorIndex * step
+    val targetRight = (anchorIndex + 1) * step
 
     val leadSpec = ledgerSpec<Float>(MotionPreset.Lead)
     val trailSpec = ledgerSpec<Float>(MotionPreset.Trail)
@@ -181,17 +181,17 @@ private fun LedgerBottomBar(
     val leftFrac by animateFloatAsState(
         targetValue = targetLeft,
         animationSpec = if (movingRight) trailSpec else leadSpec,
-        label = "nav_indicator_left",
+        label = "nav_segment_left",
     )
     val rightFrac by animateFloatAsState(
         targetValue = targetRight,
         animationSpec = if (movingRight) leadSpec else trailSpec,
-        label = "nav_indicator_right",
+        label = "nav_segment_right",
     )
-    val indicatorAlpha by animateFloatAsState(
+    val activeAlpha by animateFloatAsState(
         targetValue = if (selectedIndex >= 0) 1f else 0f,
         animationSpec = fadeSpec,
-        label = "nav_indicator_alpha",
+        label = "nav_segment_alpha",
     )
 
     Surface(
@@ -207,56 +207,80 @@ private fun LedgerBottomBar(
                 .fillMaxWidth()
                 .navigationBarsPadding(),
         ) {
+            HorizontalDivider(thickness = LedgerStroke.border, color = colors.ink)
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                val barStart = maxWidth * leftFrac
-                val barWidth = (maxWidth * (rightFrac - leftFrac)).coerceAtLeast(0.dp)
+                val fillStart = maxWidth * leftFrac
+                val fillWidth = (maxWidth * (rightFrac - leftFrac)).coerceAtLeast(0.dp)
                 Box(
                     modifier = Modifier
-                        .offset(x = barStart)
-                        .width(barWidth)
-                        .height(3.dp)
-                        .alpha(indicatorAlpha)
-                        .background(colors.green),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                destinations.forEach { destination ->
-                    val selected = destination == current
-                    val interaction = remember { MutableInteractionSource() }
-                    Column(
+                        .matchParentSize(),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 60.dp)
-                            .selectable(
-                                selected = selected,
-                                role = Role.Tab,
-                                interactionSource = interaction,
-                                indication = ripple(color = colors.green),
-                                onClick = { if (!selected) onSelect(destination) },
-                            )
-                            .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.sm)
-                            .testTag("nav_tab_${destination.route}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                            tint = if (selected) colors.green else colors.inkMuted,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        NavLabel(
-                            text = destination.label(language),
-                            selected = selected,
-                            color = if (selected) colors.ink else colors.inkMuted,
-                        )
+                            .offset(x = fillStart)
+                            .width(fillWidth)
+                            .fillMaxHeight()
+                            .alpha(activeAlpha)
+                            .background(colors.headerBg),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    destinations.forEachIndexed { index, destination ->
+                        val selected = destination == current
+                        val interaction = remember { MutableInteractionSource() }
+                        val fg = if (selected) colors.onHeaderBg else colors.ink
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 64.dp),
+                        ) {
+                            if (index > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .width(LedgerStroke.border)
+                                        .fillMaxHeight()
+                                        .background(colors.ink),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
+                                    .heightIn(min = 64.dp)
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.Tab,
+                                        interactionSource = interaction,
+                                        indication = ripple(color = if (selected) colors.onHeaderBg else colors.cobalt),
+                                        onClick = { if (!selected) onSelect(destination) },
+                                    )
+                                    .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.sm)
+                                    .testTag("nav_tab_${destination.route}"),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = null,
+                                    tint = fg,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                NavLabel(
+                                    text = destination.label(language),
+                                    selected = selected,
+                                    color = fg,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -277,64 +301,53 @@ private fun LedgerNavRail(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = Modifier
-            .width(88.dp)
+            .width(96.dp)
             .fillMaxHeight()
             .testTag("floating_navigation_bar"),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(vertical = LedgerSpace.lg)
                 .selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            destinations.forEach { destination ->
+            destinations.forEachIndexed { index, destination ->
                 val selected = destination == current
                 val interaction = remember { MutableInteractionSource() }
-                Box(
+                val bg = if (selected) colors.headerBg else colors.card
+                val fg = if (selected) colors.onHeaderBg else colors.ink
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 72.dp)
+                        .background(bg)
                         .selectable(
                             selected = selected,
                             role = Role.Tab,
                             interactionSource = interaction,
-                            indication = ripple(color = colors.green),
+                            indication = ripple(color = if (selected) colors.onHeaderBg else colors.cobalt),
                             onClick = { if (!selected) onSelect(destination) },
                         )
+                        .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.md)
                         .testTag("nav_tab_${destination.route}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .width(3.dp)
-                                .height(36.dp)
-                                .background(colors.green),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center)
-                            .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.sm),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                            tint = if (selected) colors.green else colors.inkMuted,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        NavLabel(
-                            text = destination.label(language),
-                            selected = selected,
-                            color = if (selected) colors.ink else colors.inkMuted,
-                        )
-                    }
+                    Icon(
+                        imageVector = destination.icon,
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    NavLabel(
+                        text = destination.label(language),
+                        selected = selected,
+                        color = fg,
+                    )
+                }
+                if (index < destinations.lastIndex || selected) {
+                    HorizontalDivider(thickness = LedgerStroke.border, color = colors.ink)
                 }
             }
         }
@@ -351,9 +364,9 @@ private fun NavLabel(
         text = text,
         style = LedgerType.navLabel,
         color = color,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
         textAlign = TextAlign.Center,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
 }

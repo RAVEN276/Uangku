@@ -1,35 +1,31 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Account
@@ -52,18 +49,24 @@ import com.example.ui.FinanceViewModel
 import com.example.ui.WalletLoad
 import com.example.ui.WalletViewModel
 import com.example.ui.components.RupiahVisualTransformation
-import com.example.ui.design.AmountText
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerBoard
+import com.example.ui.design.LedgerBoardDivider
+import com.example.ui.design.LedgerCard
+import com.example.ui.design.LedgerHeaderBand
+import com.example.ui.design.LedgerPrimaryButton
 import com.example.ui.design.LedgerRow
+import com.example.ui.design.LedgerSecondaryButton
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
 import com.example.ui.design.LedgerStatusCard
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.util.V3Strings
 
 /**
- * Dompet: daftar rekening dan saldonya. Keputusan yang dibantu layar ini:
- * "uang saya ada di mana, dan apakah ada saldo yang tidak masuk akal?"
+ * Dompet tema kobalt-kuning-tinta: daftar rekening sebagai satu papan bergaris 2dp,
+ * dengan total saldo di pita kepala biru kobalt.
  * Data nyata dari database; tidak ada angka contoh.
  */
 @Composable
@@ -108,26 +111,78 @@ fun WalletContent(
     var showAdd by remember { mutableStateOf(false) }
     val visible = accounts.filter { !it.isArchived }
 
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.paper),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = LedgerSpace.contentMaxWidth)
-                .statusBarsPadding()
                 .testTag("wallet_lazy_list"),
             contentPadding = PaddingValues(bottom = LedgerSpace.xl),
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
         ) {
             item {
-                Text(
-                    text = V3Strings.walletTitle(language),
-                    style = LedgerType.screenTitle,
-                    color = colors.ink,
-                    modifier = Modifier
-                        .padding(horizontal = LedgerSpace.lg)
-                        .padding(top = LedgerSpace.lg)
-                        .semantics { heading() },
-                )
+                LedgerHeaderBand(
+                    containerColor = colors.headerBg,
+                    contentColor = colors.onHeaderBg,
+                    contentPadding = PaddingValues(
+                        horizontal = LedgerSpace.lg,
+                        vertical = LedgerSpace.lg,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                    ) {
+                        Text(
+                            text = V3Strings.walletTitle(language),
+                            style = LedgerType.screenTitle,
+                            color = colors.onHeaderBg,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        if (!isLoading && errorCause == null) {
+                            Text(
+                                text = V3Strings.walletTotal(language),
+                                style = LedgerType.groupHeader,
+                                color = colors.onHeaderBg,
+                            )
+                            Text(
+                                text = money.signed(total, AmountKind.BALANCE),
+                                style = LedgerType.amountHero,
+                                color = colors.onHeaderBg,
+                            )
+                            if (total < 0.0) {
+                                Surface(
+                                    shape = LedgerShapes.chip,
+                                    color = colors.yellow,
+                                    contentColor = colors.onYellow,
+                                    border = BorderStroke(LedgerStroke.border, colors.ink),
+                                ) {
+                                    Text(
+                                        text = V3Strings.negativeBalanceNote(language),
+                                        style = LedgerType.rowMeta,
+                                        color = colors.onYellow,
+                                        modifier = Modifier.padding(
+                                            horizontal = LedgerSpace.sm,
+                                            vertical = LedgerSpace.xs,
+                                        ),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = V3Strings.walletTotalNote(language),
+                                style = LedgerType.rowMeta,
+                                color = colors.onHeaderBg,
+                            )
+                        }
+                    }
+                }
             }
             if (isLoading) {
                 item {
@@ -152,96 +207,64 @@ fun WalletContent(
                 return@LazyColumn
             }
             item {
-                Surface(
-                    shape = LedgerShapes.card,
-                    color = colors.card,
-                    border = BorderStroke(1.dp, colors.rule),
+                // Satu-satunya elemen berbayangan padat 4dp pada Dompet: tombol Tambah rekening.
+                LedgerPrimaryButton(
+                    text = V3Strings.walletAdd(language),
+                    onClick = { showAdd = true },
+                    elevated = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = LedgerSpace.lg),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(LedgerSpace.lg),
-                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
-                            Text(V3Strings.walletTotal(language), style = LedgerType.groupHeader, color = colors.inkMuted)
-                            AmountText(
-                                amount = total,
-                                kind = AmountKind.BALANCE,
-                                money = money,
-                                style = LedgerType.amountHero,
-                            )
-                            Text(
-                                V3Strings.walletTotalNote(language),
-                                style = LedgerType.rowMeta,
-                                color = colors.inkMuted,
-                            )
-                        }
-                        Button(
-                            onClick = { showAdd = true },
-                            shape = LedgerShapes.button,
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = LedgerSpace.touchTarget),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(LedgerSpace.sm))
-                            Text(V3Strings.walletAdd(language), style = LedgerType.rowTitle)
-                        }
-                    }
-                }
+                        .padding(horizontal = LedgerSpace.lg)
+                        .testTag("wallet_add_btn"),
+                )
             }
             if (visible.isEmpty()) {
                 item {
-                    Surface(
-                        shape = LedgerShapes.card,
-                        color = colors.card,
-                        border = BorderStroke(1.dp, colors.rule),
+                    LedgerCard(
+                        elevated = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = LedgerSpace.lg),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(LedgerSpace.lg),
-                            verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
-                        ) {
-                            Text(V3Strings.walletEmptyTitle(language), style = LedgerType.rowTitle, color = colors.ink)
-                            Text(V3Strings.walletEmptyBody(language), style = LedgerType.rowMeta, color = colors.inkMuted)
-                        }
+                        Text(
+                            text = V3Strings.walletEmptyTitle(language),
+                            style = LedgerType.rowTitle,
+                            color = colors.ink,
+                        )
+                        Text(
+                            text = V3Strings.walletEmptyBody(language),
+                            style = LedgerType.rowMeta,
+                            color = colors.inkMuted,
+                        )
                     }
                 }
             } else {
                 item {
-                    Surface(
-                        shape = LedgerShapes.card,
-                        color = colors.card,
-                        border = BorderStroke(1.dp, colors.rule),
+                    LedgerBoard(
+                        elevated = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = LedgerSpace.lg),
                     ) {
-                        Column(Modifier.fillMaxWidth()) {
-                            visible.forEachIndexed { index, account ->
-                                val balance = balances[account.id] ?: account.initialBalance
-                                val typeLabel = V3Strings.accountTypeLabel(language, account.type)
-                                val subtitleParts = buildList {
-                                    add(typeLabel)
-                                    if (!account.isConfirmed) add(V3Strings.walletUnconfirmedLabel(language))
-                                    if (balance < 0) add(V3Strings.negativeBalanceNote(language))
-                                }
-                                LedgerRow(
-                                    title = account.name,
-                                    amount = balance,
-                                    kind = AmountKind.BALANCE,
-                                    money = money,
-                                    subtitle = subtitleParts.joinToString(". "),
-                                    spokenKind = V3Strings.spokenBalance(language),
-                                    showRule = index < visible.lastIndex,
-                                )
+                        visible.forEachIndexed { index, account ->
+                            val balance = balances[account.id] ?: account.initialBalance
+                            val typeLabel = V3Strings.accountTypeLabel(language, account.type)
+                            val subtitleParts = buildList {
+                                add(typeLabel)
+                                if (!account.isConfirmed) add(V3Strings.walletUnconfirmedLabel(language))
+                                if (balance < 0) add(V3Strings.negativeBalanceNote(language))
+                            }
+                            LedgerRow(
+                                title = account.name,
+                                amount = balance,
+                                kind = AmountKind.BALANCE,
+                                money = money,
+                                subtitle = subtitleParts.joinToString(". "),
+                                spokenKind = V3Strings.spokenBalance(language),
+                                showRule = false,
+                            )
+                            if (index < visible.lastIndex) {
+                                LedgerBoardDivider(color = colors.ink)
                             }
                         }
                     }
@@ -262,7 +285,22 @@ fun WalletContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun walletFieldColors() = Ledger.colors.let { colors ->
+    OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = colors.card,
+        unfocusedContainerColor = colors.card,
+        focusedBorderColor = colors.cobalt,
+        unfocusedBorderColor = colors.ink,
+        focusedLabelColor = colors.cobalt,
+        unfocusedLabelColor = colors.inkMuted,
+        focusedTextColor = colors.ink,
+        unfocusedTextColor = colors.ink,
+        cursorColor = colors.cobalt,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AddAccountDialog(
     language: String,
@@ -275,15 +313,34 @@ private fun AddAccountDialog(
     var opening by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    BasicAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        titleContentColor = colors.ink,
-        textContentColor = colors.ink,
-        shape = LedgerShapes.card,
-        title = { Text(V3Strings.addAccountTitle(language), style = LedgerType.rowTitle) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(LedgerSpace.md)) {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .padding(horizontal = LedgerSpace.lg),
+    ) {
+        LedgerCard(
+            elevated = false,
+            headerColor = colors.headerBg,
+            headerContentColor = colors.onHeaderBg,
+            header = {
+                Text(
+                    text = V3Strings.addAccountTitle(language),
+                    style = LedgerType.rowTitle,
+                    color = colors.onHeaderBg,
+                    modifier = Modifier.semantics { heading() },
+                )
+            },
+            bodyPadding = PaddingValues(LedgerSpace.lg),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40); nameError = false },
@@ -295,22 +352,38 @@ private fun AddAccountDialog(
                         { Text(V3Strings.nameRequired(language)) }
                     } else null,
                     shape = LedgerShapes.field,
+                    colors = walletFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(V3Strings.fieldType(language), style = LedgerType.groupHeader, color = colors.inkMuted)
+                Text(
+                    text = V3Strings.fieldType(language),
+                    style = LedgerType.groupHeader,
+                    color = colors.inkMuted,
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
                     verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
                 ) {
                     listOf(AccountType.CASH, AccountType.BANK, AccountType.EWALLET).forEach { option ->
+                        val isSelected = type == option
                         FilterChip(
-                            selected = type == option,
+                            selected = isSelected,
                             onClick = { type = option },
                             label = { Text(V3Strings.accountTypeLabel(language, option)) },
                             shape = LedgerShapes.chip,
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = colors.ink,
+                                selectedBorderColor = colors.ink,
+                                borderWidth = LedgerStroke.border,
+                                selectedBorderWidth = LedgerStroke.border,
+                            ),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.greenContainer,
-                                selectedLabelColor = colors.onGreenContainer,
+                                containerColor = colors.card,
+                                labelColor = colors.ink,
+                                selectedContainerColor = colors.cobaltSoft,
+                                selectedLabelColor = colors.ink,
                             ),
                         )
                     }
@@ -325,28 +398,32 @@ private fun AddAccountDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     visualTransformation = RupiahVisualTransformation(),
                     shape = LedgerShapes.field,
+                    colors = walletFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                ) {
+                    LedgerSecondaryButton(
+                        text = V3Strings.cancel(language),
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LedgerPrimaryButton(
+                        text = V3Strings.save(language),
+                        onClick = {
+                            if (name.isBlank()) {
+                                nameError = true
+                            } else {
+                                onSave(name.trim(), type, opening.toDoubleOrNull() ?: 0.0)
+                            }
+                        },
+                        elevated = false,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        nameError = true
-                    } else {
-                        onSave(name.trim(), type, opening.toDoubleOrNull() ?: 0.0)
-                    }
-                },
-                shape = LedgerShapes.button,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
-            ) { Text(V3Strings.save(language)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = LedgerSpace.touchTarget)) {
-                Text(V3Strings.cancel(language), color = colors.inkMuted)
-            }
-        },
-    )
+        }
+    }
 }

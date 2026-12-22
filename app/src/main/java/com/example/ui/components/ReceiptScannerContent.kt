@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +13,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -43,7 +45,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -61,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,8 +74,11 @@ import com.example.domain.RecordKind
 import com.example.service.ParsedReceiptItem
 import com.example.ui.design.LeaderLine
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerBoardDivider
+import com.example.ui.design.LedgerCard
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.util.AppStrings
 import com.example.ui.util.V3Strings
@@ -156,7 +162,8 @@ fun ReceiptScannerSheetContent(
                     Text(
                         text = V3Strings.scanTargetAccount(language, accountName),
                         style = LedgerType.rowMeta,
-                        color = colors.green,
+                        color = colors.cobalt,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -169,7 +176,7 @@ fun ReceiptScannerSheetContent(
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = V3Strings.settingsCloseAction(language),
-                    tint = colors.inkMuted,
+                    tint = colors.ink,
                 )
             }
         }
@@ -186,9 +193,10 @@ fun ReceiptScannerSheetContent(
                 Button(
                     onClick = onTakePhoto,
                     shape = LedgerShapes.button,
+                    border = BorderStroke(LedgerStroke.border, colors.ink),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.green,
-                        contentColor = colors.onGreen,
+                        containerColor = colors.cobalt,
+                        contentColor = colors.onCobalt,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -203,9 +211,9 @@ fun ReceiptScannerSheetContent(
                 OutlinedButton(
                     onClick = onPickGallery,
                     shape = LedgerShapes.button,
-                    border = BorderStroke(1.dp, colors.rule),
+                    border = BorderStroke(LedgerStroke.border, colors.ink),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = colors.paper,
+                        containerColor = colors.card,
                         contentColor = colors.ink,
                     ),
                     modifier = Modifier
@@ -229,7 +237,8 @@ fun ReceiptScannerSheetContent(
                         Text(
                             text = V3Strings.scanSwitchManual(language),
                             style = LedgerType.rowMeta,
-                            color = colors.inkMuted,
+                            color = colors.cobalt,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -308,10 +317,10 @@ fun ReceiptScannerSheetContent(
 @Composable
 private fun ReceiptCaptureViewfinder(hint: String) {
     val colors = Ledger.colors
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.paper,
-        border = BorderStroke(1.dp, colors.rule),
+    LedgerCard(
+        elevated = false,
+        containerColor = colors.paper,
+        bodyPadding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 168.dp),
@@ -323,19 +332,19 @@ private fun ReceiptCaptureViewfinder(hint: String) {
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                val strokeW = 2.5.dp.toPx()
+                val strokeW = 3.dp.toPx()
                 val cornerLen = 22.dp.toPx()
                 val pad = 14.dp.toPx()
-                val bracket = colors.green
+                val bracket = colors.cobalt
 
-                drawLine(bracket, Offset(pad, pad), Offset(pad + cornerLen, pad), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(pad, pad), Offset(pad, pad + cornerLen), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(size.width - pad, pad), Offset(size.width - pad - cornerLen, pad), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(size.width - pad, pad), Offset(size.width - pad, pad + cornerLen), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(pad, size.height - pad), Offset(pad + cornerLen, size.height - pad), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(pad, size.height - pad), Offset(pad, size.height - pad - cornerLen), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - cornerLen, size.height - pad), strokeW, StrokeCap.Round)
-                drawLine(bracket, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - cornerLen), strokeW, StrokeCap.Round)
+                drawLine(bracket, Offset(pad, pad), Offset(pad + cornerLen, pad), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(pad, pad), Offset(pad, pad + cornerLen), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(size.width - pad, pad), Offset(size.width - pad - cornerLen, pad), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(size.width - pad, pad), Offset(size.width - pad, pad + cornerLen), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(pad, size.height - pad), Offset(pad + cornerLen, size.height - pad), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(pad, size.height - pad), Offset(pad, size.height - pad - cornerLen), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(size.width - pad, size.height - pad), Offset(size.width - pad - cornerLen, size.height - pad), strokeW, StrokeCap.Square)
+                drawLine(bracket, Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - cornerLen), strokeW, StrokeCap.Square)
             }
             Column(
                 modifier = Modifier.padding(horizontal = LedgerSpace.xl, vertical = LedgerSpace.lg),
@@ -345,7 +354,7 @@ private fun ReceiptCaptureViewfinder(hint: String) {
                 Icon(
                     imageVector = LedgerIcons.DocumentScanner,
                     contentDescription = null,
-                    tint = colors.green,
+                    tint = colors.cobalt,
                     modifier = Modifier.size(32.dp),
                 )
                 Text(
@@ -366,93 +375,96 @@ private fun ReceiptPhotoStatusCard(
     previewBitmap: Bitmap?,
 ) {
     val colors = Ledger.colors
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.paper,
-        border = BorderStroke(1.dp, colors.rule),
+    LedgerCard(
+        elevated = false,
+        containerColor = colors.paper,
+        bodyPadding = PaddingValues(0.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (previewBitmap != null) {
-                Image(
-                    bitmap = previewBitmap.asImageBitmap(),
-                    contentDescription = V3Strings.scanPreviewDescription(language),
-                    contentScale = ContentScale.Crop,
+        if (previewBitmap != null) {
+            Image(
+                bitmap = previewBitmap.asImageBitmap(),
+                contentDescription = V3Strings.scanPreviewDescription(language),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp),
+            )
+            LedgerBoardDivider(color = colors.ink)
+        }
+
+        when (stage) {
+            ReceiptScanStage.Scanning -> {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp),
-                )
-                HorizontalDivider(color = colors.rule)
+                        .padding(LedgerSpace.md)
+                        .testTag("scan_status_processing"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = colors.cobalt,
+                        strokeWidth = 2.dp,
+                    )
+                    Text(
+                        text = V3Strings.scanProcessing(language),
+                        style = LedgerType.rowMeta,
+                        color = colors.ink,
+                    )
+                }
             }
 
-            when (stage) {
-                ReceiptScanStage.Scanning -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(LedgerSpace.md)
-                            .testTag("scan_status_processing"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = colors.green,
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = V3Strings.scanProcessing(language),
-                            style = LedgerType.rowMeta,
-                            color = colors.ink,
-                        )
-                    }
+            is ReceiptScanStage.Ready -> {
+                val statusBg = if (stage.missingTotal) colors.yellowSoft else colors.greenContainer
+                val statusText = if (stage.missingTotal) {
+                    V3Strings.scanResultMissingAmount(language)
+                } else {
+                    V3Strings.scanResultReady(language)
                 }
-
-                is ReceiptScanStage.Ready -> {
-                    val statusText = if (stage.missingTotal) {
-                        V3Strings.scanResultMissingAmount(language)
-                    } else {
-                        V3Strings.scanResultReady(language)
-                    }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(statusBg)
+                        .padding(LedgerSpace.md)
+                        .testTag(if (stage.missingTotal) "scan_status_missing_amount" else "scan_status_ready"),
+                ) {
                     Text(
                         text = statusText,
                         style = LedgerType.rowMeta,
-                        color = if (stage.missingTotal) colors.inkMuted else colors.green,
-                        modifier = Modifier
-                            .padding(LedgerSpace.md)
-                            .testTag(if (stage.missingTotal) "scan_status_missing_amount" else "scan_status_ready"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.ink,
                     )
                 }
-
-                is ReceiptScanStage.Failed -> {
-                    Surface(
-                        color = colors.stampContainer,
-                        shape = LedgerShapes.chip,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(LedgerSpace.sm)
-                            .testTag("scan_status_failed"),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(LedgerSpace.md),
-                            verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
-                        ) {
-                            Text(
-                                text = V3Strings.scanFailedTitle(language),
-                                style = LedgerType.groupHeader,
-                                color = colors.onStampContainer,
-                            )
-                            Text(
-                                text = V3Strings.scanFailedBody(language, stage.cause),
-                                style = LedgerType.rowMeta,
-                                color = colors.onStampContainer,
-                            )
-                        }
-                    }
-                }
-
-                ReceiptScanStage.Idle -> Unit
             }
+
+            is ReceiptScanStage.Failed -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(LedgerSpace.sm)
+                        .clip(LedgerShapes.chip)
+                        .background(colors.stampContainer)
+                        .border(LedgerStroke.border, colors.ink, LedgerShapes.chip)
+                        .padding(LedgerSpace.md)
+                        .testTag("scan_status_failed"),
+                    verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                ) {
+                    Text(
+                        text = V3Strings.scanFailedTitle(language),
+                        style = LedgerType.groupHeader,
+                        color = colors.onStampContainer,
+                    )
+                    Text(
+                        text = V3Strings.scanFailedBody(language, stage.cause),
+                        style = LedgerType.rowMeta,
+                        color = colors.onStampContainer,
+                    )
+                }
+            }
+
+            ReceiptScanStage.Idle -> Unit
         }
     }
 }
@@ -479,14 +491,18 @@ private fun ReceiptReviewForm(
 ) {
     val colors = Ledger.colors
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = colors.green,
-        unfocusedBorderColor = colors.rule,
+        focusedContainerColor = colors.card,
+        unfocusedContainerColor = colors.card,
+        errorContainerColor = colors.card,
+        focusedBorderColor = colors.cobalt,
+        unfocusedBorderColor = colors.ink,
         errorBorderColor = colors.stamp,
-        focusedLabelColor = colors.green,
+        focusedLabelColor = colors.cobalt,
         unfocusedLabelColor = colors.inkMuted,
+        errorLabelColor = colors.stamp,
         focusedTextColor = colors.ink,
         unfocusedTextColor = colors.ink,
-        cursorColor = colors.green,
+        cursorColor = colors.cobalt,
     )
 
     OutlinedTextField(
@@ -531,13 +547,17 @@ private fun ReceiptReviewForm(
                 selected = selectedType == key,
                 onClick = { onTypeChange(key) },
                 shape = SegmentedButtonDefaults.itemShape(index, typeOptions.size),
+                border = SegmentedButtonDefaults.borderStroke(
+                    color = colors.ink,
+                    width = LedgerStroke.border,
+                ),
                 colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.greenContainer,
-                    activeContentColor = colors.onGreenContainer,
+                    activeContainerColor = colors.cobaltSoft,
+                    activeContentColor = colors.ink,
                     inactiveContainerColor = colors.card,
                     inactiveContentColor = colors.ink,
-                    activeBorderColor = colors.rule,
-                    inactiveBorderColor = colors.rule,
+                    activeBorderColor = colors.ink,
+                    inactiveBorderColor = colors.ink,
                 ),
                 modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
             ) {
@@ -569,16 +589,18 @@ private fun ReceiptReviewForm(
                 label = { Text(AppStrings.translateCategory(cat, language), style = LedgerType.rowMeta) },
                 shape = LedgerShapes.chip,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.paper,
+                    containerColor = colors.card,
                     labelColor = colors.ink,
-                    selectedContainerColor = colors.greenContainer,
-                    selectedLabelColor = colors.onGreenContainer,
+                    selectedContainerColor = colors.cobaltSoft,
+                    selectedLabelColor = colors.ink,
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = selected,
-                    borderColor = colors.rule,
-                    selectedBorderColor = colors.green,
+                    borderColor = colors.ink,
+                    selectedBorderColor = colors.ink,
+                    borderWidth = LedgerStroke.border,
+                    selectedBorderWidth = LedgerStroke.border,
                 ),
                 modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
             )
@@ -586,44 +608,43 @@ private fun ReceiptReviewForm(
     }
 
     if (extractedItems.isNotEmpty()) {
-        Surface(
-            shape = LedgerShapes.card,
-            color = colors.paper,
-            border = BorderStroke(1.dp, colors.rule),
+        LedgerCard(
+            elevated = false,
+            headerColor = colors.cobaltSoft,
+            headerContentColor = colors.ink,
+            header = {
+                Text(
+                    text = V3Strings.scanItemsHeading(language, extractedItems.size),
+                    style = LedgerType.groupHeader,
+                    color = colors.ink,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            bodyPadding = PaddingValues(LedgerSpace.md),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("scan_extracted_items_card"),
         ) {
-            Column(
-                modifier = Modifier.padding(LedgerSpace.md),
-                verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
-            ) {
-                Text(
-                    text = V3Strings.scanItemsHeading(language, extractedItems.size),
-                    style = LedgerType.groupHeader,
-                    color = colors.inkMuted,
+            extractedItems.take(6).forEach { item ->
+                LeaderLine(
+                    leaderColor = colors.leader,
+                    title = {
+                        Text(
+                            text = item.name,
+                            style = LedgerType.rowMeta,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    amount = {
+                        Text(
+                            text = money.magnitude(item.price),
+                            style = LedgerType.amount,
+                            color = colors.ink,
+                        )
+                    },
                 )
-                extractedItems.take(6).forEach { item ->
-                    LeaderLine(
-                        leaderColor = colors.leader,
-                        title = {
-                            Text(
-                                text = item.name,
-                                style = LedgerType.rowMeta,
-                                color = colors.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        amount = {
-                            Text(
-                                text = money.magnitude(item.price),
-                                style = LedgerType.amount,
-                                color = colors.ink,
-                            )
-                        },
-                    )
-                }
             }
         }
     }
@@ -643,50 +664,49 @@ private fun ReceiptReviewForm(
                 Text(
                     text = V3Strings.scanRawToggle(language),
                     style = LedgerType.rowMeta,
-                    color = colors.green,
+                    color = colors.cobalt,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Icon(
                     imageVector = if (showRawText) LedgerIcons.ExpandLess else LedgerIcons.ExpandMore,
                     contentDescription = null,
-                    tint = colors.green,
+                    tint = colors.cobalt,
                 )
             }
 
             if (showRawText) {
-                Surface(
-                    shape = LedgerShapes.card,
-                    color = colors.paper,
-                    border = BorderStroke(1.dp, colors.rule),
+                LedgerCard(
+                    elevated = false,
+                    containerColor = colors.paper,
+                    bodyPadding = PaddingValues(0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = V3Strings.scanRawHint(language),
-                            style = LedgerType.rowMeta,
-                            color = colors.inkMuted,
-                            modifier = Modifier.padding(LedgerSpace.md),
-                        )
-                        HorizontalDivider(color = colors.rule)
-                        val lines = rawOcrText.lines().filter { it.isNotBlank() }.take(25)
-                        lines.forEachIndexed { index, line ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = LedgerSpace.touchTarget)
-                                    .clickable { onRawLineSelected(line) }
-                                    .padding(horizontal = LedgerSpace.md, vertical = LedgerSpace.sm),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = line,
-                                    style = LedgerType.rowMeta,
-                                    color = colors.ink,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            if (index < lines.lastIndex) {
-                                HorizontalDivider(color = colors.rule)
-                            }
+                    Text(
+                        text = V3Strings.scanRawHint(language),
+                        style = LedgerType.rowMeta,
+                        color = colors.inkMuted,
+                        modifier = Modifier.padding(LedgerSpace.md),
+                    )
+                    HorizontalDivider(color = colors.rule)
+                    val lines = rawOcrText.lines().filter { it.isNotBlank() }.take(25)
+                    lines.forEachIndexed { index, line ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = LedgerSpace.touchTarget)
+                                .clickable { onRawLineSelected(line) }
+                                .padding(horizontal = LedgerSpace.md, vertical = LedgerSpace.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = line,
+                                style = LedgerType.rowMeta,
+                                color = colors.ink,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (index < lines.lastIndex) {
+                            HorizontalDivider(color = colors.rule)
                         }
                     }
                 }
@@ -705,9 +725,9 @@ private fun RetakeReceiptButton(
     OutlinedButton(
         onClick = onClick,
         shape = LedgerShapes.button,
-        border = BorderStroke(1.dp, colors.rule),
+        border = BorderStroke(LedgerStroke.border, colors.ink),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = colors.paper,
+            containerColor = colors.card,
             contentColor = colors.ink,
         ),
         modifier = modifier
@@ -732,9 +752,12 @@ private fun SaveReceiptButton(
         onClick = onClick,
         enabled = enabled,
         shape = LedgerShapes.button,
+        border = BorderStroke(LedgerStroke.border, if (enabled) colors.ink else colors.rule),
         colors = ButtonDefaults.buttonColors(
-            containerColor = colors.green,
-            contentColor = colors.onGreen,
+            containerColor = colors.cobalt,
+            contentColor = colors.onCobalt,
+            disabledContainerColor = colors.cardPressed,
+            disabledContentColor = colors.inkMuted,
         ),
         modifier = modifier
             .heightIn(min = LedgerSpace.touchTarget)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,8 +57,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.FinanceViewModel
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerHeaderBand
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.design.MotionPreset
 import com.example.ui.design.ledgerSpec
@@ -126,34 +131,31 @@ fun AuthScreen(
         }
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.paper)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(LedgerSpace.xl),
-        contentAlignment = Alignment.Center,
+            .background(colors.paper),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 420.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+        LedgerHeaderBand(
+            containerColor = colors.headerBg,
+            contentColor = colors.onHeaderBg,
+            contentPadding = PaddingValues(horizontal = LedgerSpace.xl, vertical = LedgerSpace.xl),
         ) {
             Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = LedgerSpace.xl),
             ) {
                 val colorSpec = ledgerSpec<androidx.compose.ui.graphics.Color>(MotionPreset.Follow)
                 val badgeBg by animateColorAsState(
-                    targetValue = if (showErrorMessage) colors.stampContainer else colors.greenContainer,
+                    targetValue = if (showErrorMessage) colors.stamp else colors.yellow,
                     animationSpec = colorSpec,
                     label = "auth_badge_bg",
                 )
                 val badgeFg by animateColorAsState(
-                    targetValue = if (showErrorMessage) colors.onStampContainer else colors.onGreenContainer,
+                    targetValue = if (showErrorMessage) colors.onStamp else colors.onYellow,
                     animationSpec = colorSpec,
                     label = "auth_badge_fg",
                 )
@@ -162,7 +164,7 @@ fun AuthScreen(
                         .size(72.dp)
                         .clip(LedgerShapes.card)
                         .background(badgeBg)
-                        .border(1.dp, colors.rule, LedgerShapes.card),
+                        .border(LedgerStroke.border, colors.ink, LedgerShapes.card),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -173,13 +175,14 @@ fun AuthScreen(
                     )
                 }
 
-                Spacer(Modifier.height(LedgerSpace.lg))
+                Spacer(Modifier.height(LedgerSpace.md))
 
                 Text(
                     text = AppStrings.authAppTitle(appLanguage),
                     style = LedgerType.screenTitle,
-                    color = colors.ink,
+                    color = colors.onHeaderBg,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
                 )
 
                 Spacer(Modifier.height(LedgerSpace.xs))
@@ -187,10 +190,23 @@ fun AuthScreen(
                 Text(
                     text = AppStrings.authAppSubtitle(appLanguage),
                     style = LedgerType.rowMeta,
-                    color = colors.inkMuted,
+                    color = colors.onHeaderBg,
                     textAlign = TextAlign.Center,
                 )
             }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = LedgerSpace.xl, vertical = LedgerSpace.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Spacer(Modifier.height(LedgerSpace.xs))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
@@ -204,25 +220,26 @@ fun AuthScreen(
                         val dotColor by animateColorAsState(
                             targetValue = when {
                                 pinError -> colors.stamp
-                                active -> colors.green
-                                else -> colors.rule
+                                active -> colors.cobalt
+                                else -> colors.card
                             },
                             animationSpec = colorSpec,
                             label = "dot_color_$i",
                         )
                         val dotScale by animateFloatAsState(
-                            targetValue = if (active || pinError) 1.2f else 1f,
+                            targetValue = if (active || pinError) 1.15f else 1f,
                             animationSpec = floatSpec,
                             label = "dot_scale_$i",
                         )
                         Box(
                             modifier = Modifier
-                                .size(14.dp)
+                                .size(16.dp)
                                 .graphicsLayer {
                                     scaleX = dotScale
                                     scaleY = dotScale
                                 }
                                 .background(dotColor, CircleShape)
+                                .border(LedgerStroke.border, colors.ink, CircleShape),
                         )
                     }
                 }
@@ -238,7 +255,7 @@ fun AuthScreen(
                     },
                     style = LedgerType.rowMeta,
                     color = if (showErrorMessage || lockoutSeconds > 0) colors.stamp else colors.inkMuted,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -325,11 +342,11 @@ fun AuthScreen(
                                         scaleY = bioScale
                                     }
                                     .clip(LedgerShapes.button)
-                                    .background(colors.greenContainer)
-                                    .border(1.dp, colors.rule, LedgerShapes.button)
+                                    .background(colors.cobaltSoft)
+                                    .border(LedgerStroke.border, colors.ink, LedgerShapes.button)
                                     .clickable(
                                         interactionSource = bioInteraction,
-                                        indication = ripple(),
+                                        indication = ripple(color = colors.cobalt),
                                         role = Role.Button,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -342,7 +359,7 @@ fun AuthScreen(
                                 Icon(
                                     imageVector = LedgerIcons.Fingerprint,
                                     contentDescription = V3Strings.settingsBiometricTitle(appLanguage),
-                                    tint = colors.onGreenContainer,
+                                    tint = colors.ink,
                                     modifier = Modifier.size(26.dp),
                                 )
                             }
@@ -371,7 +388,7 @@ fun KeypadButton(
         label = "keypad_scale_$text",
     )
     val bg by animateColorAsState(
-        targetValue = if (isPressed) colors.cardPressed else colors.card,
+        targetValue = if (isPressed) colors.cobaltSoft else colors.card,
         animationSpec = ledgerSpec(MotionPreset.Follow),
         label = "keypad_bg_$text",
     )
@@ -385,10 +402,10 @@ fun KeypadButton(
             }
             .clip(LedgerShapes.button)
             .background(bg)
-            .border(1.dp, colors.rule, LedgerShapes.button)
+            .border(LedgerStroke.border, colors.ink, LedgerShapes.button)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(),
+                indication = ripple(color = colors.cobalt),
                 role = Role.Button,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -400,7 +417,7 @@ fun KeypadButton(
     ) {
         Text(
             text = text,
-            style = LedgerType.amount.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            style = LedgerType.amount.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
             color = colors.ink,
         )
     }

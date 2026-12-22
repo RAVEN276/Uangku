@@ -94,6 +94,8 @@ class HomeScreenTest {
         onBook: () -> Unit = {},
         onReports: () -> Unit = {},
         onPlan: () -> Unit = {},
+        pendingReviewCount: Int = 0,
+        onReview: () -> Unit = {},
     ) {
         val entries = if (empty) emptyList() else LedgerEntries.build(transactions, transfers, accounts)
         rule.setContent {
@@ -108,6 +110,8 @@ class HomeScreenTest {
                         budgetWarning = budgetWarning,
                         onOpenReports = onReports,
                         onOpenPlan = onPlan,
+                        pendingReviewCount = pendingReviewCount,
+                        onOpenReview = onReview,
                     )
                 }
             }
@@ -281,5 +285,17 @@ class HomeScreenTest {
         content(dark = false)
         rule.onNodeWithTag("home_open_reports_btn").assertExists()
         rule.onAllNodesWithText("Catat")[0].assertHasClickAction()
+    }
+
+    @Test
+    fun pendingReviewBlockAndTransferTodayBlockWork() {
+        var openedReview = 0
+        content(dark = false, pendingReviewCount = 2, onReview = { openedReview++ })
+        rule.onNodeWithText("Masuk").assertExists()
+        rule.onNodeWithText("Keluar").assertExists()
+        rule.onNodeWithText("Pindah").assertExists()
+        rule.onAllNodesWithText("Rp500.000", useUnmergedTree = true)[0].assertExists()
+        rule.onNodeWithTag("home_review_queue_row").assertHasClickAction().performClick()
+        assertEquals(1, openedReview)
     }
 }

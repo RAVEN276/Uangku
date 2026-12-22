@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import com.example.data.model.Account
@@ -193,9 +194,9 @@ class BookScreenTest {
         }
         rule.onNodeWithText("Ubah catatan").assertExists()
         rule.onNodeWithText("Nasi uduk").assertExists()
-        rule.onNodeWithText("Hapus catatan").performClick()
+        rule.onNodeWithText("Hapus catatan").performScrollTo().performClick()
         assertEquals(1, deleted)
-        rule.onNodeWithText("Simpan").performClick()
+        rule.onNodeWithText("Simpan").performScrollTo().performClick()
         assertEquals(25_000.0, saved?.amount ?: 0.0, 0.0)
         assertEquals("Nasi uduk", saved?.title)
     }

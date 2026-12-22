@@ -301,6 +301,29 @@ object V3Strings {
     fun settingsNotifToggleSubtitle(lang: String) =
         if (en(lang)) "Inspect only official apps on your list; OTP and promo messages are skipped."
         else "Hanya memeriksa aplikasi resmi di daftar; OTP dan promo dilewati."
+    fun autoNotifChannelName(lang: String) =
+        if (en(lang)) "Auto-recorded entries" else "Catatan otomatis"
+    fun autoNotifChannelDesc(lang: String) =
+        if (en(lang)) "Local alerts for auto-recorded transactions, transfers, and items waiting for your decision."
+        else "Notifikasi lokal saat transaksi atau pemindahan dana tercatat otomatis dan saat ada item Perlu dicek."
+    fun settingsAutoRecordNotifTitle(lang: String) =
+        if (en(lang)) "Notify when auto-recorded" else "Beri tahu saat ada catatan otomatis"
+    fun settingsAutoRecordNotifSubtitle(lang: String) =
+        if (en(lang)) "Show a local notification for auto-recorded income, expenses, and transfers. Amounts stay hidden on the lock screen."
+        else "Tampilkan notifikasi lokal untuk pemasukan, pengeluaran, dan pemindahan dana otomatis. Nominal disembunyikan di layar kunci."
+    fun settingsReviewNotifTitle(lang: String) =
+        if (en(lang)) "Notify when items need review" else "Beri tahu saat ada yang perlu dicek"
+    fun settingsReviewNotifSubtitle(lang: String) =
+        if (en(lang)) "Show one summary alert with the open count only, without amounts or account names."
+        else "Tampilkan satu notifikasi berisi jumlah antrean saja, tanpa nominal atau nama rekening."
+    fun settingsPostNotifDeniedNote(lang: String) =
+        if (en(lang)) "Android notification permission is off. Auto-recording still runs in the background. To show alerts, open App settings > Notifications and allow notifications."
+        else "Izin notifikasi Android belum aktif. Pencatatan otomatis tetap berjalan. Untuk menampilkan notifikasi, buka Pengaturan aplikasi > Notifikasi lalu izinkan notifikasi."
+    fun settingsPostNotifOpenAction(lang: String) =
+        if (en(lang)) "Open notification settings" else "Buka pengaturan notifikasi"
+    fun settingsPostNotifOpenFailed(lang: String) =
+        if (en(lang)) "Could not open app notification settings."
+        else "Pengaturan notifikasi aplikasi tidak dapat dibuka di perangkat ini."
     fun settingsNotifSystemTitle(lang: String) = if (en(lang)) "System notification access" else "Izin akses notifikasi Android"
     fun settingsNotifSystemSubtitle(lang: String) =
         if (en(lang)) "Open Android settings to allow notification reading."

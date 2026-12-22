@@ -1,24 +1,64 @@
 package com.example.ui.theme
 
+import android.os.Build
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-// Bundled local font families (offline-safe, high legibility for numeric & financial UI)
-// Kedua berkas font hanya satu bobot (bukan variable font). Dideklarasikan sebagai Normal saja
-// supaya Compose membuat tebal sintetis untuk SemiBold dan Bold. Bila bobot asli ditambahkan
-// kelak, daftarkan di sini satu per satu.
-val DisplayFontFamily = FontFamily(
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Normal)
-)
+// Font lokal offline (tanpa font daring).
+// - big_shoulders.ttf adalah font variabel Big Shoulders (axis wght 100..900, opsz 10..72)
+//   yang diunggah pemilik. Default file adalah bobot 100 (Thin), sehingga FontVariation
+//   wajib disetel ke bobot 700/800/900 pada API 26+. Pada API 24-25 (sebelum dukungan font
+//   variabel Android), plus_jakarta_sans.ttf dipakai sebagai cadangan agar tidak tampil tipis.
+// - atkinson_hyperlegible_next.ttf (v2.001 Regular) memiliki fitur OpenType "tnum" di tabel
+//   GSUB untuk isi, label, tombol, dan angka tabular di daftar.
+// - Catatan: big_shoulders.ttf belum memiliki fitur "tnum" di tabel GSUB.
+@OptIn(ExperimentalTextApi::class)
+val DisplayFontFamily: FontFamily = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    FontFamily(
+        Font(
+            resId = R.font.big_shoulders,
+            weight = FontWeight.Bold,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.Bold.weight),
+                FontVariation.Setting("opsz", 32f),
+            ),
+        ),
+        Font(
+            resId = R.font.big_shoulders,
+            weight = FontWeight.ExtraBold,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.ExtraBold.weight),
+                FontVariation.Setting("opsz", 48f),
+            ),
+        ),
+        Font(
+            resId = R.font.big_shoulders,
+            weight = FontWeight.Black,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.Black.weight),
+                FontVariation.Setting("opsz", 60f),
+            ),
+        ),
+    )
+} else {
+    FontFamily(
+        Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Normal),
+    )
+}
 
 val BodyFontFamily = FontFamily(
-    Font(resId = R.font.inter, weight = FontWeight.Normal)
+    Font(resId = R.font.atkinson_hyperlegible_next, weight = FontWeight.Normal)
 )
+
+// Atkinson Hyperlegible Next v2.001 sudah mendukung OpenType "tnum" (GSUB).
+val TabularFontFamily = BodyFontFamily
 
 // Backwards-compatible alias for any callers referencing GoogleSansFontFamily
 val GoogleSansFontFamily = DisplayFontFamily
@@ -29,13 +69,13 @@ val GoogleSansFontFamily = DisplayFontFamily
  */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-// Material Design 3 Expressive Typography Scale (all sizes >= 11.sp)
+// Skala tipografi M3 dengan jarak baris longgar agar aman pada skala huruf 200%.
 val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 57.sp,
-        lineHeight = 64.sp,
+        lineHeight = 68.sp,
         letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum"
     ),
@@ -43,7 +83,7 @@ val Typography = Typography(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 45.sp,
-        lineHeight = 52.sp,
+        lineHeight = 56.sp,
         letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     ),
@@ -51,7 +91,7 @@ val Typography = Typography(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 34.sp,
-        lineHeight = 42.sp,
+        lineHeight = 44.sp,
         letterSpacing = (-0.4).sp,
         fontFeatureSettings = "tnum"
     ),
@@ -59,14 +99,14 @@ val Typography = Typography(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 30.sp,
-        lineHeight = 38.sp,
+        lineHeight = 40.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = DisplayFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 26.sp,
-        lineHeight = 34.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.2).sp
     ),
     headlineSmall = TextStyle(
@@ -85,7 +125,7 @@ val Typography = Typography(
         fontFeatureSettings = "tnum"
     ),
     titleMedium = TextStyle(
-        fontFamily = DisplayFontFamily,
+        fontFamily = BodyFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
@@ -93,7 +133,7 @@ val Typography = Typography(
         fontFeatureSettings = "tnum"
     ),
     titleSmall = TextStyle(
-        fontFamily = DisplayFontFamily,
+        fontFamily = BodyFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -117,11 +157,11 @@ val Typography = Typography(
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 17.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.25.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = DisplayFontFamily,
+        fontFamily = BodyFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp,

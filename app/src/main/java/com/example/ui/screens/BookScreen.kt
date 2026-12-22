@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,33 +9,30 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Search
-import com.example.ui.design.LedgerIcons
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -72,16 +71,23 @@ import com.example.ui.BookLoad
 import com.example.ui.BookViewModel
 import com.example.ui.FinanceViewModel
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerBoardDivider
+import com.example.ui.design.LedgerDayHeader
+import com.example.ui.design.LedgerHeaderBand
+import com.example.ui.design.LedgerIcons
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStatusCard
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.design.RecordSheet
+import com.example.ui.design.ledgerDropEntry
 import com.example.ui.util.V3Strings
 import kotlinx.coroutines.launch
 
 /**
- * Buku: semua catatan dan transfer per hari. Tempat mengecek dan mengoreksi.
- * Ketuk baris untuk mengubah; hapus lewat lembar ubah dengan "Batalkan".
+ * Buku tema kobalt-kuning-tinta: kepala grup hari berupa pita tinta dengan teks terang,
+ * baris tetap datar dengan titik pemisah, dan baris baru "jatuh" tanpa pantulan keras.
  */
 @Composable
 fun BookScreen(
@@ -205,62 +211,92 @@ fun BookContent(
     var filter by remember { mutableStateOf(initialFilter) }
 
     Scaffold(
-        modifier = modifier,
-        containerColor = Color.Transparent,
+        modifier = modifier.background(colors.paper),
+        containerColor = colors.paper,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
     ) { inner ->
-        Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.fillMaxSize().widthIn(max = 720.dp).statusBarsPadding()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = LedgerSpace.lg, end = LedgerSpace.sm, top = LedgerSpace.md, bottom = LedgerSpace.sm),
-                    verticalAlignment = Alignment.CenterVertically,
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(inner),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .widthIn(max = LedgerSpace.contentMaxWidth),
+            ) {
+                LedgerHeaderBand(
+                    containerColor = colors.headerBg,
+                    contentColor = colors.onHeaderBg,
+                    contentPadding = PaddingValues(
+                        horizontal = LedgerSpace.lg,
+                        vertical = LedgerSpace.md,
+                    ),
                 ) {
-                    Text(
-                        V3Strings.bookTitle(language),
-                        style = LedgerType.screenTitle,
-                        color = colors.ink,
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() },
-                    )
-                    OutlinedButton(
-                        onClick = onOpenReports,
-                        shape = LedgerShapes.button,
-                        border = BorderStroke(1.dp, colors.rule),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = colors.card,
-                            contentColor = colors.ink,
-                        ),
-                        modifier = Modifier
-                            .heightIn(min = LedgerSpace.touchTarget)
-                            .testTag("book_open_reports_btn"),
+                            .fillMaxWidth()
+                            .statusBarsPadding(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
                     ) {
-                        Icon(
-                            imageVector = LedgerIcons.Assessment,
-                            contentDescription = null,
-                            tint = colors.green,
-                            modifier = Modifier.size(18.dp),
+                        Text(
+                            text = V3Strings.bookTitle(language),
+                            style = LedgerType.screenTitle,
+                            color = colors.onHeaderBg,
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { heading() },
                         )
-                        Spacer(Modifier.width(LedgerSpace.xs))
-                        Text(V3Strings.navReports(language), style = LedgerType.rowTitle, color = colors.ink)
+                        OutlinedButton(
+                            onClick = onOpenReports,
+                            shape = LedgerShapes.button,
+                            border = BorderStroke(LedgerStroke.border, colors.ink),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = colors.card,
+                                contentColor = colors.ink,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = LedgerSpace.touchTarget)
+                                .testTag("book_open_reports_btn"),
+                        ) {
+                            Icon(
+                                imageVector = LedgerIcons.Assessment,
+                                contentDescription = null,
+                                tint = colors.cobalt,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(LedgerSpace.xs))
+                            Text(
+                                text = V3Strings.navReports(language),
+                                style = LedgerType.rowTitle,
+                                color = colors.ink,
+                            )
+                        }
                     }
                 }
                 when (state) {
-                    BookLoad.Loading -> Message(
-                        title = V3Strings.bookLoading(language),
-                        body = null, action = null, onAction = {},
-                    )
-                    is BookLoad.Failed -> Message(
-                        title = V3Strings.bookFailed(language),
-                        body = V3Strings.bookFailedBody(language, state.cause),
-                        action = V3Strings.retry(language), onAction = onRetry,
-                    )
+                    BookLoad.Loading -> Box(Modifier.padding(top = LedgerSpace.lg)) {
+                        LedgerStatusCard(title = V3Strings.bookLoading(language))
+                    }
+                    is BookLoad.Failed -> Box(Modifier.padding(top = LedgerSpace.lg)) {
+                        LedgerStatusCard(
+                            title = V3Strings.bookFailed(language),
+                            body = V3Strings.bookFailedBody(language, state.cause),
+                            actionLabel = V3Strings.retry(language),
+                            onAction = onRetry,
+                        )
+                    }
                     is BookLoad.Ready -> ReadyBook(
-                        language = language, state = state, money = money, now = now,
-                        filter = filter, onFilter = { filter = it }, onOpen = onOpen,
+                        language = language,
+                        state = state,
+                        money = money,
+                        now = now,
+                        filter = filter,
+                        onFilter = { filter = it },
+                        onOpen = onOpen,
                     )
                 }
             }
@@ -286,6 +322,12 @@ private fun ReadyBook(
     val categories = remember(state.entries) {
         state.entries.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
     }
+    var seenKeys by remember { mutableStateOf(state.entries.map { it.key }.toSet()) }
+    val currentKeys = remember(state.entries) { state.entries.map { it.key }.toSet() }
+    val freshKeys = remember(currentKeys, seenKeys) { currentKeys - seenKeys }
+    LaunchedEffect(currentKeys) {
+        seenKeys = seenKeys + currentKeys
+    }
 
     LazyColumn(contentPadding = PaddingValues(bottom = LedgerSpace.xl)) {
         item {
@@ -296,35 +338,65 @@ private fun ReadyBook(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 shape = LedgerShapes.field,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = colors.card,
+                    unfocusedContainerColor = colors.card,
+                    focusedBorderColor = colors.cobalt,
+                    unfocusedBorderColor = colors.ink,
+                    focusedLabelColor = colors.cobalt,
+                    unfocusedLabelColor = colors.inkMuted,
+                    focusedLeadingIconColor = colors.cobalt,
+                    unfocusedLeadingIconColor = colors.inkMuted,
+                    cursorColor = colors.cobalt,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LedgerSpace.lg)
+                    .padding(top = LedgerSpace.md),
             )
         }
         item {
             FilterBar(language, filter, state.accounts, categories, onFilter)
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = colors.rule,
-                modifier = Modifier.padding(top = LedgerSpace.sm),
-            )
+            LedgerBoardDivider(modifier = Modifier.padding(top = LedgerSpace.sm))
         }
         if (state.entries.isEmpty()) {
             item {
-                Message(V3Strings.bookEmpty(language), V3Strings.bookEmptyBody(language), null) {}
+                Box(Modifier.padding(top = LedgerSpace.lg)) {
+                    LedgerStatusCard(
+                        title = V3Strings.bookEmpty(language),
+                        body = V3Strings.bookEmptyBody(language),
+                    )
+                }
             }
         } else if (visible.isEmpty()) {
             item {
-                Message(
-                    V3Strings.bookNoMatch(language), V3Strings.bookNoMatchBody(language),
-                    V3Strings.clearFilters(language),
-                ) { onFilter(BookFilter()) }
+                Box(Modifier.padding(top = LedgerSpace.lg)) {
+                    LedgerStatusCard(
+                        title = V3Strings.bookNoMatch(language),
+                        body = V3Strings.bookNoMatchBody(language),
+                        actionLabel = V3Strings.clearFilters(language),
+                        onAction = { onFilter(BookFilter()) },
+                    )
+                }
             }
         } else {
             groups.forEach { group ->
                 item(key = "day-${group.dayStart}") {
                     DayHeader(language, group, money, now, english)
                 }
-                items(group.entries, key = { it.key }) { entry ->
-                    EntryRow(entry, language, money, now, onClick = { onOpen(entry) })
+                itemsIndexed(group.entries, key = { _, it -> it.key }) { index, entry ->
+                    EntryRow(
+                        entry = entry,
+                        language = language,
+                        money = money,
+                        now = now,
+                        showRule = index < group.entries.lastIndex,
+                        onClick = { onOpen(entry) },
+                        modifier = Modifier.ledgerDropEntry(
+                            key = entry.key,
+                            enabled = entry.key in freshKeys,
+                        ),
+                    )
                 }
             }
         }
@@ -340,10 +412,12 @@ private fun FilterBar(
     categories: List<String>,
     onFilter: (BookFilter) -> Unit,
 ) {
-    val colors = Ledger.colors
     val accountName = accounts.firstOrNull { it.id == filter.accountId }?.name
     FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg).padding(top = LedgerSpace.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LedgerSpace.lg)
+            .padding(top = LedgerSpace.sm),
         horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
         verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
     ) {
@@ -372,7 +446,7 @@ private fun FilterBar(
     }
 }
 
-/** Chip yang membuka menu. Saat ada pilihan, chip menampilkan pilihan itu dan tombol silang yang bisa diketuk. */
+/** Chip yang membuka menu dengan sudut 4dp dan garis tepi tinta 2dp. */
 @Composable
 private fun <T> Menu(
     label: String,
@@ -391,8 +465,20 @@ private fun <T> Menu(
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             shape = LedgerShapes.chip,
             colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = colors.greenContainer,
-                selectedLabelColor = colors.onGreenContainer,
+                containerColor = colors.card,
+                labelColor = colors.ink,
+                iconColor = colors.ink,
+                selectedContainerColor = colors.cobaltSoft,
+                selectedLabelColor = colors.ink,
+                selectedTrailingIconColor = colors.ink,
+            ),
+            border = FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected != null,
+                borderColor = colors.ink,
+                selectedBorderColor = colors.ink,
+                borderWidth = LedgerStroke.border,
+                selectedBorderWidth = LedgerStroke.border,
             ),
             modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
         )
@@ -414,8 +500,13 @@ private fun <T> Menu(
 }
 
 @Composable
-private fun DayHeader(language: String, group: com.example.domain.DayGroup, money: MoneyFormat, now: Long, english: Boolean) {
-    val colors = Ledger.colors
+private fun DayHeader(
+    language: String,
+    group: com.example.domain.DayGroup,
+    money: MoneyFormat,
+    now: Long,
+    english: Boolean,
+) {
     val label = LedgerEntries.dayLabel(group.dayStart, now, english)
     val net = group.net
     val signed = when {
@@ -423,47 +514,11 @@ private fun DayHeader(language: String, group: com.example.domain.DayGroup, mone
         net < 0 -> MoneyFormat.MINUS + money.magnitude(-net)
         else -> money.magnitude(0.0)
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = LedgerSpace.lg)
-            .padding(top = LedgerSpace.lg, bottom = LedgerSpace.xs)
-            .semantics(mergeDescendants = true) {
-                heading()
-                contentDescription = "$label, ${V3Strings.dayNet(language, signed)}"
-            },
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-    ) {
-        Text(label, style = LedgerType.groupHeader, color = colors.ink, modifier = Modifier.weight(1f))
-        Text(
-            V3Strings.dayNetShort(language) + " " + signed,
-            style = LedgerType.rowMeta, color = colors.inkMuted, maxLines = 1, softWrap = false,
-        )
-    }
-}
-
-@Composable
-private fun Message(
-    title: String,
-    body: String?,
-    action: String?,
-    onAction: () -> Unit,
-) {
-    val colors = Ledger.colors
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg).padding(top = LedgerSpace.xl),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-    ) {
-        Text(title, style = LedgerType.rowTitle, color = colors.ink)
-        if (body != null) Text(body, style = LedgerType.rowMeta, color = colors.inkMuted)
-        if (action != null) {
-            Button(
-                onClick = onAction,
-                shape = LedgerShapes.button,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
-            ) { Text(action, style = LedgerType.rowTitle) }
-        }
-    }
+    LedgerDayHeader(
+        title = label,
+        trailing = V3Strings.dayNetShort(language) + " " + signed,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$label, ${V3Strings.dayNet(language, signed)}"
+        },
+    )
 }

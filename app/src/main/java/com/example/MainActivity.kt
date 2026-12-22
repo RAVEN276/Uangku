@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -35,9 +36,12 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.MyApplicationTheme
 
 class MainActivity : FragmentActivity() {
+    private var pendingRoute by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingRoute = extractRoute(intent)
         setContent {
             val viewModel: FinanceViewModel = viewModel()
             val systemDark = isSystemInDarkTheme()
@@ -51,16 +55,6 @@ class MainActivity : FragmentActivity() {
             }
 
             LaunchedEffect(Unit) {
-                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                    val permission = "android.permission.POST_NOTIFICATIONS"
-                    if (ContextCompat.checkSelfPermission(
-                            this@MainActivity,
-                            permission
-                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                    ) {
-                        requestPermissions(arrayOf(permission), 101)
-                    }
-                }
                 com.example.service.PlanReminderNotifier.checkAndNotifyAll(this@MainActivity)
             }
 
@@ -71,7 +65,6 @@ class MainActivity : FragmentActivity() {
             MyApplicationTheme(darkTheme = useDarkTheme, dynamicColor = dynamicColorEnabled) {
                 val isOnboarded by viewModel.isOnboarded.collectAsStateWithLifecycle()
                 val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
-                val initialRoute = intent?.getStringExtra("EXTRA_NAVIGATE_TO") ?: intent?.getStringExtra("NAVIGATE_TO")
 
                 if (!isOnboarded) {
                     OnboardingScreen(viewModel = viewModel)
@@ -91,11 +84,24 @@ class MainActivity : FragmentActivity() {
                         }
                     )
                 } else {
-                    MainScreenContent(viewModel = viewModel, initialDestination = initialRoute)
+                    MainScreenContent(
+                        viewModel = viewModel,
+                        initialDestination = pendingRoute,
+                        onDestinationConsumed = { pendingRoute = null },
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractRoute(intent)?.let { pendingRoute = it }
+    }
+
+    private fun extractRoute(intent: Intent?): String? =
+        intent?.getStringExtra("EXTRA_NAVIGATE_TO") ?: intent?.getStringExtra("NAVIGATE_TO")
 
     private fun showBiometricPrompt(
         onSuccess: () -> Unit,
@@ -134,9 +140,16 @@ class MainActivity : FragmentActivity() {
 @Composable
 fun MainScreenContent(
     viewModel: FinanceViewModel,
-    initialDestination: String? = null
+    initialDestination: String? = null,
+    onDestinationConsumed: () -> Unit = {},
 ) {
     var active by remember { mutableStateOf(LedgerDestination.fromRoute(initialDestination)) }
+    LaunchedEffect(initialDestination) {
+        if (!initialDestination.isNullOrBlank()) {
+            active = LedgerDestination.fromRoute(initialDestination)
+            onDestinationConsumed()
+        }
+    }
     var reportReturnTo by remember { mutableStateOf(LedgerDestination.HOME) }
     val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current

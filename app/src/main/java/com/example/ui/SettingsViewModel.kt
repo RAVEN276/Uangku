@@ -26,6 +26,7 @@ import com.example.domain.MoneyFormat
 import com.example.domain.PdfExportResult
 import com.example.service.MyNotificationListenerService
 import com.example.service.PlanReminderNotifier
+import com.example.service.TransactionNotifier
 import com.example.ui.util.AppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _mutedPackages = MutableStateFlow(MyNotificationListenerService.mutedPackages(prefs))
     val mutedPackages: StateFlow<Set<String>> = _mutedPackages.asStateFlow()
 
+    private val _autoRecordNotificationEnabled = MutableStateFlow(TransactionNotifier.isAutoRecordEnabled(prefs))
+    val autoRecordNotificationEnabled: StateFlow<Boolean> = _autoRecordNotificationEnabled.asStateFlow()
+
+    private val _reviewNotificationEnabled = MutableStateFlow(TransactionNotifier.isReviewEnabled(prefs))
+    val reviewNotificationEnabled: StateFlow<Boolean> = _reviewNotificationEnabled.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             repository.pruneExpiredDismissedEvents(System.currentTimeMillis() - SEVEN_DAYS_MS)
@@ -73,15 +80,42 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _mutedPackages.value = MyNotificationListenerService.mutedPackages(prefs)
     }
 
+    fun setAutoRecordNotificationEnabled(enabled: Boolean) {
+        TransactionNotifier.setAutoRecordEnabled(prefs, enabled)
+        _autoRecordNotificationEnabled.value = enabled
+    }
+
+    fun setReviewNotificationEnabled(enabled: Boolean) {
+        TransactionNotifier.setReviewEnabled(prefs, enabled)
+        _reviewNotificationEnabled.value = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            TransactionNotifier.syncReviewNotificationFromDb(
+                context = getApplication(),
+                hasNewItem = false,
+                repository = repository,
+            )
+        }
+    }
+
     fun restoreDismissedEvent(event: PendingEvent) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updatePendingEvent(event.copy(status = PendingStatus.OPEN))
+            TransactionNotifier.syncReviewNotificationFromDb(
+                context = getApplication(),
+                hasNewItem = false,
+                repository = repository,
+            )
         }
     }
 
     fun reDismissEvent(event: PendingEvent) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updatePendingEvent(event.copy(status = PendingStatus.DISMISSED))
+            TransactionNotifier.syncReviewNotificationFromDb(
+                context = getApplication(),
+                hasNewItem = false,
+                repository = repository,
+            )
         }
     }
 
@@ -206,50 +240,63 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun importFullBackupJson(uri: Uri, onDone: (Result<FullBackupRestoreSummary>) -> Unit) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val parsed = FullBackupCodec.decode(readBackupText(uri))
-                    val oldGoalIds = repository.allSavingGoals.first().map { it.id }
-                    val oldBillIds = repository.allRecurringBills.first().map { it.id }
-
-                    database.withTransaction {
-                        repository.clearAllTransactions()
-                        repository.clearAllTransfers()
-                        repository.clearAllAccounts()
-                        repository.clearBudgets()
-                        repository.clearAllSavingGoals()
-                        repository.clearAllRecurringBills()
-                        repository.clearAllPendingEvents()
-
-                        val restoredAccounts = if (parsed.accounts.any { it.id == DEFAULT_ACCOUNT_ID }) {
-                            parsed.accounts
-                        } else {
-                            listOf(Account(id = DEFAULT_ACCOUNT_ID, name = "Dompet", type = AccountType.CASH)) + parsed.accounts
-                        }
-                        restoredAccounts.forEach { repository.insertAccount(it) }
-                        parsed.transfers.forEach { repository.insertTransfer(it) }
-                        parsed.transactions.forEach { repository.insertTransaction(it) }
-                        parsed.budgets.forEach { repository.insertBudget(it) }
-                        parsed.goals.forEach { repository.insertSavingGoal(it) }
-                        parsed.bills.forEach { repository.insertRecurringBill(it) }
-                        parsed.pendingEvents.forEach { repository.insertPendingEvent(it) }
-                    }
-
-                    parsed.settings?.let { settings ->
-                        applyBackupSettings(settings, oldGoalIds, oldBillIds)
-                        _mutedPackages.value = MyNotificationListenerService.mutedPackages(prefs)
-                    }
-
-                    FullBackupRestoreSummary(
-                        transactions = parsed.transactions.size,
-                        accounts = parsed.accounts.size,
-                        transfers = parsed.transfers.size,
-                        pendingEvents = parsed.pendingEvents.size,
-                        settings = parsed.settings,
-                    )
-                }
+                runCatching { restoreFromJsonText(readBackupText(uri)) }
             }
             onDone(result)
         }
+    }
+
+    internal suspend fun restoreFromJsonText(text: String): FullBackupRestoreSummary {
+        val parsed = FullBackupCodec.decode(text)
+        val oldGoalIds = repository.allSavingGoals.first().map { it.id }
+        val oldBillIds = repository.allRecurringBills.first().map { it.id }
+
+        database.withTransaction {
+            repository.clearAllTransactions()
+            repository.clearAllTransfers()
+            repository.clearAllAccounts()
+            repository.clearBudgets()
+            repository.clearAllSavingGoals()
+            repository.clearAllRecurringBills()
+            repository.clearAllPendingEvents()
+
+            val restoredAccounts = if (parsed.accounts.any { it.id == DEFAULT_ACCOUNT_ID }) {
+                parsed.accounts
+            } else {
+                listOf(Account(id = DEFAULT_ACCOUNT_ID, name = "Dompet", type = AccountType.CASH)) + parsed.accounts
+            }
+            restoredAccounts.forEach { repository.insertAccount(it) }
+            parsed.transfers.forEach { repository.insertTransfer(it) }
+            parsed.transactions.forEach { repository.insertTransaction(it) }
+            parsed.budgets.forEach { repository.insertBudget(it) }
+            parsed.goals.forEach { repository.insertSavingGoal(it) }
+            parsed.bills.forEach { repository.insertRecurringBill(it) }
+            parsed.pendingEvents.forEach { repository.insertPendingEvent(it) }
+        }
+
+        // Bersihkan kunci tautan & pengingat lama pada setiap pemulihan (v1, v2, maupun v3).
+        clearGoalAndBillPrefs(oldGoalIds, oldBillIds)
+
+        parsed.settings?.let { settings ->
+            applyBackupSettings(settings)
+            _mutedPackages.value = MyNotificationListenerService.mutedPackages(prefs)
+            _autoRecordNotificationEnabled.value = TransactionNotifier.isAutoRecordEnabled(prefs)
+            _reviewNotificationEnabled.value = TransactionNotifier.isReviewEnabled(prefs)
+        }
+
+        TransactionNotifier.syncReviewNotificationFromDb(
+            context = getApplication(),
+            hasNewItem = false,
+            repository = repository,
+        )
+
+        return FullBackupRestoreSummary(
+            transactions = parsed.transactions.size,
+            accounts = parsed.accounts.size,
+            transfers = parsed.transfers.size,
+            pendingEvents = parsed.pendingEvents.size,
+            settings = parsed.settings,
+        )
     }
 
     private fun readBackupSettings(goalIds: List<Int>, billIds: List<Int>): BackupSettings {
@@ -282,6 +329,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             selectedCurrency = prefs.getString("selected_currency", "IDR"),
             usdToIdrRate = prefs.getFloat("usd_to_idr_rate", 16250.0f).toDouble(),
             bankNotificationEnabled = prefs.getBoolean("bank_notification_enabled", false),
+            autoRecordNotificationEnabled = TransactionNotifier.isAutoRecordEnabled(prefs),
+            reviewNotificationEnabled = TransactionNotifier.isReviewEnabled(prefs),
             mutedPackages = MyNotificationListenerService.mutedPackages(prefs),
             goalAccountLinks = goalLinks,
             goalTargetMillis = goalMillis,
@@ -290,21 +339,40 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    private fun applyBackupSettings(
-        settings: BackupSettings,
-        oldGoalIds: List<Int>,
-        oldBillIds: List<Int>,
-    ) {
+    private fun clearGoalAndBillPrefs(oldGoalIds: List<Int>, oldBillIds: List<Int>) {
         val editor = prefs.edit()
         // Hapus tautan & pengingat target/tagihan lama supaya tidak salah tempel ke ID baru.
-        oldGoalIds.forEach { goalId ->
+        val allGoalIds = buildSet {
+            addAll(oldGoalIds)
+            prefs.all.keys.forEach { key ->
+                when {
+                    key.startsWith("saving_goal_account_") -> key.removePrefix("saving_goal_account_").toIntOrNull()?.let(::add)
+                    key.startsWith("goal_target_millis_") -> key.removePrefix("goal_target_millis_").toIntOrNull()?.let(::add)
+                    key.startsWith("goal_reminder_enabled_") -> key.removePrefix("goal_reminder_enabled_").toIntOrNull()?.let(::add)
+                }
+            }
+        }
+        val allBillIds = buildSet {
+            addAll(oldBillIds)
+            prefs.all.keys.forEach { key ->
+                if (key.startsWith("bill_reminder_enabled_")) {
+                    key.removePrefix("bill_reminder_enabled_").toIntOrNull()?.let(::add)
+                }
+            }
+        }
+        allGoalIds.forEach { goalId ->
             editor.remove("saving_goal_account_$goalId")
             editor.remove(PlanReminderNotifier.goalTargetMillisKey(goalId))
             editor.remove(PlanReminderNotifier.goalReminderEnabledKey(goalId))
         }
-        oldBillIds.forEach { billId ->
+        allBillIds.forEach { billId ->
             editor.remove(PlanReminderNotifier.billReminderEnabledKey(billId))
         }
+        editor.apply()
+    }
+
+    private fun applyBackupSettings(settings: BackupSettings) {
+        val editor = prefs.edit()
 
         settings.userName?.let { editor.putString("user_name", it) }
         settings.isOnboarded?.let { editor.putBoolean("is_onboarded", it) }
@@ -314,6 +382,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         settings.selectedCurrency?.let { editor.putString("selected_currency", it) }
         settings.usdToIdrRate?.takeIf { it > 0.0 }?.let { editor.putFloat("usd_to_idr_rate", it.toFloat()) }
         settings.bankNotificationEnabled?.let { editor.putBoolean("bank_notification_enabled", it) }
+        settings.autoRecordNotificationEnabled?.let {
+            editor.putBoolean(TransactionNotifier.PREF_AUTO_RECORD_ENABLED, it)
+        }
+        settings.reviewNotificationEnabled?.let {
+            editor.putBoolean(TransactionNotifier.PREF_REVIEW_ENABLED, it)
+        }
         editor.putString(PREF_MUTED_PACKAGES, settings.mutedPackages.sorted().joinToString(","))
 
         settings.goalAccountLinks.forEach { (goalId, accountId) ->

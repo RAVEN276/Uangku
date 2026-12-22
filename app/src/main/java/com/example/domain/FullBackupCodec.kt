@@ -30,6 +30,8 @@ data class BackupSettings(
     val selectedCurrency: String? = null,
     val usdToIdrRate: Double? = null,
     val bankNotificationEnabled: Boolean? = null,
+    val autoRecordNotificationEnabled: Boolean? = null,
+    val reviewNotificationEnabled: Boolean? = null,
     val mutedPackages: Set<String> = emptySet(),
     val goalAccountLinks: Map<Int, Int> = emptyMap(),
     val goalTargetMillis: Map<Int, Long> = emptyMap(),
@@ -197,6 +199,8 @@ object FullBackupCodec {
         if (s.selectedCurrency != null) put("selectedCurrency", s.selectedCurrency)
         if (s.usdToIdrRate != null) put("usdToIdrRate", s.usdToIdrRate)
         if (s.bankNotificationEnabled != null) put("bankNotificationEnabled", s.bankNotificationEnabled)
+        if (s.autoRecordNotificationEnabled != null) put("autoRecordNotificationEnabled", s.autoRecordNotificationEnabled)
+        if (s.reviewNotificationEnabled != null) put("reviewNotificationEnabled", s.reviewNotificationEnabled)
         put("mutedPackages", JSONArray().also { arr ->
             s.mutedPackages.sorted().forEach { arr.put(it) }
         })
@@ -399,6 +403,12 @@ object FullBackupCodec {
         val bankNotif = if (o.has("bankNotificationEnabled") && !o.isNull("bankNotificationEnabled")) {
             o.getBoolean("bankNotificationEnabled")
         } else null
+        val autoRecordNotif = if (o.has("autoRecordNotificationEnabled") && !o.isNull("autoRecordNotificationEnabled")) {
+            o.getBoolean("autoRecordNotificationEnabled")
+        } else null
+        val reviewNotif = if (o.has("reviewNotificationEnabled") && !o.isNull("reviewNotificationEnabled")) {
+            o.getBoolean("reviewNotificationEnabled")
+        } else null
 
         val muted = mutableSetOf<String>()
         o.optJSONArray("mutedPackages")?.let { arr ->
@@ -422,6 +432,8 @@ object FullBackupCodec {
             selectedCurrency = currency,
             usdToIdrRate = usdRate,
             bankNotificationEnabled = bankNotif,
+            autoRecordNotificationEnabled = autoRecordNotif,
+            reviewNotificationEnabled = reviewNotif,
             mutedPackages = muted,
             goalAccountLinks = goalLinks,
             goalTargetMillis = goalMillis,

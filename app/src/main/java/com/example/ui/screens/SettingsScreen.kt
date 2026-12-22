@@ -1,12 +1,15 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,17 +40,16 @@ import androidx.compose.material.icons.filled.Add
 import com.example.ui.design.LedgerIcons
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,13 +86,18 @@ import com.example.domain.MoneyFormat
 import com.example.domain.PdfExportResult
 import com.example.service.MyNotificationListenerService
 import com.example.service.MyNotificationListenerService.OfficialFinancialApp
+import com.example.service.TransactionNotifier
 import com.example.ui.FinanceViewModel
 import com.example.ui.SettingsViewModel
 import com.example.ui.design.AmountText
 import com.example.ui.design.LeaderLine
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerCard
+import com.example.ui.design.LedgerHeaderBand
+import com.example.ui.design.LedgerSecondaryButton
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.util.AppLanguage
 import com.example.ui.util.AppStrings
@@ -126,6 +134,8 @@ fun SettingsScreen(
 
     val dismissedEvents by settingsViewModel.dismissedEvents.collectAsStateWithLifecycle()
     val mutedPackages by settingsViewModel.mutedPackages.collectAsStateWithLifecycle()
+    val autoRecordNotifEnabled by settingsViewModel.autoRecordNotificationEnabled.collectAsStateWithLifecycle()
+    val reviewNotifEnabled by settingsViewModel.reviewNotificationEnabled.collectAsStateWithLifecycle()
 
     val money = remember(selectedCurrency, usdToIdrRate) { MoneyFormat(selectedCurrency, usdToIdrRate) }
     val officialApps = remember { MyNotificationListenerService.officialFinancialApps() }
@@ -134,15 +144,32 @@ fun SettingsScreen(
     var hasNotificationAccess by remember {
         mutableStateOf(MyNotificationListenerService.isNotificationServiceEnabled(context))
     }
+    var hasPostNotifPermission by remember {
+        mutableStateOf(TransactionNotifier.hasNotificationPermission(context))
+    }
+    val postNotifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPostNotifPermission = granted || TransactionNotifier.hasNotificationPermission(context)
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasNotificationAccess = MyNotificationListenerService.isNotificationServiceEnabled(context)
+                hasPostNotifPermission = TransactionNotifier.hasNotificationPermission(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun requestPostNotificationIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !TransactionNotifier.hasNotificationPermission(context)
+        ) {
+            postNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -179,6 +206,9 @@ fun SettingsScreen(
         biometricHardwareAvailable = biometricHardwareAvailable,
         bankNotificationEnabled = bankNotificationEnabled,
         hasNotificationAccess = hasNotificationAccess,
+        autoRecordNotificationEnabled = autoRecordNotifEnabled,
+        reviewNotificationEnabled = reviewNotifEnabled,
+        hasPostNotificationPermission = hasPostNotifPermission,
         officialApps = officialApps,
         mutedPackages = mutedPackages,
         dismissedEvents = dismissedEvents,
@@ -204,6 +234,24 @@ fun SettingsScreen(
         onToggleBiometrics = { viewModel.toggleBiometrics(it) },
         onLockNow = { viewModel.lockApp() },
         onToggleBankNotification = { viewModel.setBankNotificationEnabled(it) },
+        onToggleAutoRecordNotification = { enabled ->
+            settingsViewModel.setAutoRecordNotificationEnabled(enabled)
+            if (enabled) requestPostNotificationIfNeeded()
+        },
+        onToggleReviewNotification = { enabled ->
+            settingsViewModel.setReviewNotificationEnabled(enabled)
+            if (enabled) requestPostNotificationIfNeeded()
+        },
+        onOpenAppNotificationSettings = {
+            runCatching {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                }
+                context.startActivity(intent)
+            }.onFailure {
+                showMessage(V3Strings.settingsPostNotifOpenFailed(language))
+            }
+        },
         onOpenSystemNotificationSettings = {
             runCatching {
                 context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
@@ -385,6 +433,12 @@ fun SettingsContent(
     onToggleDynamicColor: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     languageMode: String = language,
+    autoRecordNotificationEnabled: Boolean = true,
+    reviewNotificationEnabled: Boolean = true,
+    hasPostNotificationPermission: Boolean = true,
+    onToggleAutoRecordNotification: (Boolean) -> Unit = {},
+    onToggleReviewNotification: (Boolean) -> Unit = {},
+    onOpenAppNotificationSettings: () -> Unit = {},
 ) {
     val colors = Ledger.colors
     var showNameDialog by remember { mutableStateOf(false) }
@@ -402,46 +456,71 @@ fun SettingsContent(
     val idrFormat = remember { MoneyFormat("IDR") }
     val now = remember { System.currentTimeMillis() }
 
+    val snackbarBg = if (colors.isDark) colors.cobaltSoft else colors.ink
+    val snackbarFg = if (colors.isDark) colors.ink else colors.paper
+
     Scaffold(
         modifier = modifier,
         containerColor = colors.paper,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = snackbarBg,
+                    contentColor = snackbarFg,
+                    actionColor = colors.yellow,
+                    shape = LedgerShapes.button,
+                )
+            }
+        },
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = LedgerSpace.contentMaxWidth)
-                    .statusBarsPadding()
                     .testTag("settings_lazy_list"),
                 contentPadding = PaddingValues(bottom = LedgerSpace.xxl),
                 verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
             ) {
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = LedgerSpace.xs, end = LedgerSpace.lg, top = LedgerSpace.md),
-                        verticalAlignment = Alignment.CenterVertically,
+                    LedgerHeaderBand(
+                        containerColor = colors.headerBg,
+                        contentColor = colors.onHeaderBg,
+                        contentPadding = PaddingValues(
+                            start = LedgerSpace.xs,
+                            end = LedgerSpace.lg,
+                            top = LedgerSpace.md,
+                            bottom = LedgerSpace.md,
+                        ),
                     ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.size(LedgerSpace.touchTarget).testTag("settings_back_button"),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding(),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = V3Strings.backLabel(language),
-                                tint = colors.ink,
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .size(LedgerSpace.touchTarget)
+                                    .testTag("settings_back_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = V3Strings.backLabel(language),
+                                    tint = colors.onHeaderBg,
+                                )
+                            }
+                            Spacer(Modifier.width(LedgerSpace.xs))
+                            Text(
+                                text = V3Strings.navSettings(language),
+                                style = LedgerType.screenTitle,
+                                color = colors.onHeaderBg,
+                                modifier = Modifier.semantics { heading() },
                             )
                         }
-                        Spacer(Modifier.width(LedgerSpace.xs))
-                        Text(
-                            text = V3Strings.navSettings(language),
-                            style = LedgerType.screenTitle,
-                            color = colors.ink,
-                            modifier = Modifier.semantics { heading() },
-                        )
                     }
                 }
 
@@ -474,6 +553,7 @@ fun SettingsContent(
                                     onCheckedChange = { turnOn ->
                                         if (turnOn) showPinDialog = true else onDisablePin()
                                     },
+                                    colors = settingsSwitchColors(),
                                     modifier = Modifier.testTag("pin_lock_enabled_switch"),
                                 )
                             },
@@ -494,6 +574,7 @@ fun SettingsContent(
                                     checked = biometricsEnabled && bioEnabled,
                                     onCheckedChange = onToggleBiometrics,
                                     enabled = bioEnabled,
+                                    colors = settingsSwitchColors(),
                                     modifier = Modifier.testTag("biometric_switch"),
                                 )
                             },
@@ -548,10 +629,50 @@ fun SettingsContent(
                                 Switch(
                                     checked = bankNotificationEnabled,
                                     onCheckedChange = onToggleBankNotification,
+                                    colors = settingsSwitchColors(),
                                     modifier = Modifier.testTag("bank_notif_enabled_switch"),
                                 )
                             },
                         )
+                        SettingRow(
+                            title = V3Strings.settingsAutoRecordNotifTitle(language),
+                            subtitle = V3Strings.settingsAutoRecordNotifSubtitle(language),
+                            showRule = true,
+                            trailing = {
+                                Switch(
+                                    checked = autoRecordNotificationEnabled,
+                                    onCheckedChange = onToggleAutoRecordNotification,
+                                    colors = settingsSwitchColors(),
+                                    modifier = Modifier.testTag("auto_record_notif_switch"),
+                                )
+                            },
+                        )
+                        SettingRow(
+                            title = V3Strings.settingsReviewNotifTitle(language),
+                            subtitle = V3Strings.settingsReviewNotifSubtitle(language),
+                            showRule = true,
+                            trailing = {
+                                Switch(
+                                    checked = reviewNotificationEnabled,
+                                    onCheckedChange = onToggleReviewNotification,
+                                    colors = settingsSwitchColors(),
+                                    modifier = Modifier.testTag("review_notif_switch"),
+                                )
+                            },
+                        )
+                        if (!hasPostNotificationPermission && (autoRecordNotificationEnabled || reviewNotificationEnabled)) {
+                            SettingRow(
+                                title = V3Strings.settingsPostNotifOpenAction(language),
+                                subtitle = V3Strings.settingsPostNotifDeniedNote(language),
+                                subtitleColor = colors.stamp,
+                                showRule = true,
+                                onClick = onOpenAppNotificationSettings,
+                                testTag = "settings_post_notif_permission_row",
+                                trailing = {
+                                    Icon(LedgerIcons.ChevronRight, contentDescription = null, tint = colors.inkMuted)
+                                },
+                            )
+                        }
                         SettingRow(
                             title = V3Strings.settingsNotifSystemTitle(language),
                             subtitle = "${V3Strings.settingsNotifAccessStatus(language)}: $statusLabel. ${V3Strings.settingsNotifSystemSubtitle(language)}",
@@ -640,10 +761,10 @@ fun SettingsContent(
                             OutlinedButton(
                                 onClick = { showNewAccountDialog = true },
                                 shape = LedgerShapes.button,
-                                border = BorderStroke(1.dp, colors.rule),
+                                border = BorderStroke(LedgerStroke.border, colors.ink),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = colors.paper,
-                                    contentColor = colors.green,
+                                    containerColor = colors.card,
+                                    contentColor = colors.cobalt,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -674,54 +795,49 @@ fun SettingsContent(
                                 Triple(AppLanguage.MODE_ID, "Indonesia", "language_toggle_indonesia"),
                                 Triple(AppLanguage.MODE_EN, "English", "language_toggle_english"),
                             )
-                            Surface(
-                                shape = LedgerShapes.chip,
-                                color = colors.paper,
-                                border = BorderStroke(1.dp, colors.rule),
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                                    .clip(LedgerShapes.chip)
+                                    .background(colors.card)
+                                    .border(LedgerStroke.border, colors.ink, LedgerShapes.chip)
                                     .selectableGroup(),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(IntrinsicSize.Min),
-                                ) {
-                                    options.forEachIndexed { index, (mode, label, tag) ->
-                                        val selected = normalizedMode == mode
+                                options.forEachIndexed { index, (mode, label, tag) ->
+                                    val selected = normalizedMode == mode
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .heightIn(min = LedgerSpace.touchTarget)
+                                            .background(if (selected) colors.cobaltSoft else Color.Transparent)
+                                            .selectable(
+                                                selected = selected,
+                                                role = Role.RadioButton,
+                                                onClick = { onSelectLanguage(mode) },
+                                            )
+                                            .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.sm)
+                                            .testTag(tag),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = LedgerType.rowMeta,
+                                            color = colors.ink,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (index < options.lastIndex) {
                                         Box(
                                             modifier = Modifier
-                                                .weight(1f)
+                                                .width(LedgerStroke.border)
                                                 .fillMaxHeight()
-                                                .heightIn(min = LedgerSpace.touchTarget)
-                                                .background(if (selected) colors.greenContainer else Color.Transparent)
-                                                .selectable(
-                                                    selected = selected,
-                                                    role = Role.RadioButton,
-                                                    onClick = { onSelectLanguage(mode) },
-                                                )
-                                                .padding(horizontal = LedgerSpace.xs, vertical = LedgerSpace.sm)
-                                                .testTag(tag),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                style = LedgerType.rowMeta,
-                                                color = if (selected) colors.onGreenContainer else colors.ink,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        if (index < options.lastIndex) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(1.dp)
-                                                    .fillMaxHeight()
-                                                    .background(colors.rule),
-                                            )
-                                        }
+                                                .background(colors.ink),
+                                        )
                                     }
                                 }
                             }
@@ -774,20 +890,11 @@ fun SettingsContent(
                                     AmountText(usdToIdrRate, AmountKind.BALANCE, idrFormat)
                                 },
                             )
-                            OutlinedButton(
+                            LedgerSecondaryButton(
+                                text = V3Strings.settingsChangeRate(language),
                                 onClick = { showRateDialog = true },
-                                shape = LedgerShapes.button,
-                                border = BorderStroke(1.dp, colors.rule),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = colors.paper,
-                                    contentColor = colors.ink,
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = LedgerSpace.touchTarget)
-                                    .testTag("settings_edit_rate_btn"),
-                            ) {
-                                Text(V3Strings.settingsChangeRate(language), style = LedgerType.rowTitle)
-                            }
+                                modifier = Modifier.testTag("settings_edit_rate_btn"),
+                            )
                         }
                     }
                 }
@@ -841,6 +948,7 @@ fun SettingsContent(
                                 Switch(
                                     checked = themeDark,
                                     onCheckedChange = onToggleDarkTheme,
+                                    colors = settingsSwitchColors(),
                                     modifier = Modifier.testTag("dark_mode_switch"),
                                 )
                             },
@@ -854,6 +962,7 @@ fun SettingsContent(
                                     Switch(
                                         checked = dynamicColorEnabled,
                                         onCheckedChange = onToggleDynamicColor,
+                                        colors = settingsSwitchColors(),
                                         modifier = Modifier.testTag("dynamic_color_switch"),
                                     )
                                 },
@@ -987,27 +1096,26 @@ private fun SectionCard(
     content: @Composable () -> Unit,
 ) {
     val colors = Ledger.colors
-    Column(
+    LedgerCard(
+        elevated = false,
+        headerColor = colors.cobaltSoft,
+        headerContentColor = colors.ink,
+        header = {
+            Text(
+                text = title,
+                style = LedgerType.groupHeader,
+                color = colors.ink,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+        bodyPadding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = LedgerSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
     ) {
-        Text(
-            text = title,
-            style = LedgerType.groupHeader,
-            color = colors.inkMuted,
-            modifier = Modifier.semantics { heading() },
-        )
-        Surface(
-            shape = LedgerShapes.card,
-            color = colors.card,
-            border = BorderStroke(1.dp, colors.rule),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                content()
-            }
+        Column(Modifier.fillMaxWidth()) {
+            content()
         }
     }
 }
@@ -1060,16 +1168,13 @@ private fun LedgerOptionChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Ledger.colors
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label, style = LedgerType.rowTitle) },
         shape = LedgerShapes.chip,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colors.greenContainer,
-            selectedLabelColor = colors.onGreenContainer,
-        ),
+        colors = settingsChipColors(),
+        border = settingsChipBorder(selected),
         modifier = modifier.heightIn(min = LedgerSpace.touchTarget),
     )
 }

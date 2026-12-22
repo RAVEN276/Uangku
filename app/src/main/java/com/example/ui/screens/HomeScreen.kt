@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,19 +21,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
-import com.example.ui.design.LedgerIcons
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,11 +38,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.Account
 import com.example.data.model.DEFAULT_ACCOUNT_ID
@@ -62,13 +63,19 @@ import com.example.ui.HomeLoad
 import com.example.ui.HomeViewModel
 import com.example.ui.ReviewViewModel
 import com.example.ui.components.ReceiptScannerDialog
-import com.example.ui.design.AmountText
-import com.example.ui.design.LeaderLine
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerBoard
+import com.example.ui.design.LedgerBoardDivider
+import com.example.ui.design.LedgerCard
+import com.example.ui.design.LedgerHeaderBand
+import com.example.ui.design.LedgerIcons
+import com.example.ui.design.LedgerPrimaryButton
 import com.example.ui.design.LedgerRow
+import com.example.ui.design.LedgerSecondaryButton
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
 import com.example.ui.design.LedgerStatusCard
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.design.RecordSheet
 import com.example.ui.util.AppStrings
@@ -77,8 +84,10 @@ import com.example.ui.util.V3Strings
 private const val RECENT_LIMIT = 3
 
 /**
- * Beranda. Satu keputusan di layar ini: "berapa uang saya sekarang, dan apa yang baru masuk atau keluar?"
- * Angka total adalah titik fokus dalam kartu saldo buku kas; sisanya mengikuti. Semua nilai berasal dari database.
+ * Beranda tema kobalt-kuning-tinta.
+ * Pita kepala biru kobalt memuat Total saldo; tombol "Catat" penuh selebar layar menjadi
+ * satu-satunya elemen berbayangan padat 4dp; "Hari ini" terdiri dari tiga blok menempel
+ * (Masuk, Keluar, Pindah); "Perlu dicek" tampil sebagai blok kuning.
  */
 @Composable
 fun HomeScreen(
@@ -221,45 +230,140 @@ fun HomeContent(
     val (incomeToday, expenseToday) = remember(entries, dayStart, dayEnd) {
         LedgerEntries.totals(entries, dayStart, dayEnd)
     }
+    val transferToday = remember(entries, dayStart, dayEnd) {
+        entries.sumOf { e ->
+            if (e.kind == AmountKind.TRANSFER && e.timestamp in dayStart until dayEnd) e.amount else 0.0
+        }
+    }
     val todayNet = incomeToday - expenseToday
     val greeting = AppStrings.greeting(language).trimEnd(',')
     val headline = if (userName.isBlank()) greeting else "$greeting, ${userName.trim()}"
     val todayLabel = remember(now, language) { LedgerEntries.dayLabel(dayStart, now, language == "en") }
 
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.paper),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = LedgerSpace.contentMaxWidth)
-                .statusBarsPadding()
                 .testTag("home_lazy_list"),
             contentPadding = PaddingValues(bottom = LedgerSpace.xl),
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
         ) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = LedgerSpace.lg, end = LedgerSpace.xs, top = LedgerSpace.md),
-                    verticalAlignment = Alignment.CenterVertically,
+                LedgerHeaderBand(
+                    containerColor = colors.headerBg,
+                    contentColor = colors.onHeaderBg,
+                    contentPadding = PaddingValues(
+                        start = LedgerSpace.lg,
+                        end = LedgerSpace.xs,
+                        top = LedgerSpace.md,
+                        bottom = LedgerSpace.lg,
+                    ),
                 ) {
-                    Text(
-                        text = headline,
-                        style = LedgerType.rowTitle,
-                        color = colors.ink,
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() },
-                    )
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.size(LedgerSpace.touchTarget),
+                            .fillMaxWidth()
+                            .statusBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
                     ) {
-                        Icon(
-                            Icons.Filled.Settings,
-                            contentDescription = V3Strings.settingsLabel(language),
-                            tint = colors.inkMuted,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = headline,
+                                style = LedgerType.rowTitle,
+                                color = colors.onHeaderBg,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics { heading() },
+                            )
+                            IconButton(
+                                onClick = onOpenSettings,
+                                modifier = Modifier.size(LedgerSpace.touchTarget),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Settings,
+                                    contentDescription = V3Strings.settingsLabel(language),
+                                    tint = colors.onHeaderBg,
+                                )
+                            }
+                        }
+
+                        if (!isLoading && errorCause == null) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = LedgerSpace.md),
+                                verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                            ) {
+                                Text(
+                                    text = V3Strings.walletTotal(language),
+                                    style = LedgerType.groupHeader,
+                                    color = colors.onHeaderBg,
+                                )
+                                Text(
+                                    text = money.signed(total, AmountKind.BALANCE),
+                                    style = LedgerType.amountHero,
+                                    color = colors.onHeaderBg,
+                                )
+                                if (total < 0.0) {
+                                    Surface(
+                                        shape = LedgerShapes.chip,
+                                        color = colors.yellow,
+                                        contentColor = colors.onYellow,
+                                        border = BorderStroke(LedgerStroke.border, colors.ink),
+                                    ) {
+                                        Text(
+                                            text = V3Strings.negativeBalanceNote(language),
+                                            style = LedgerType.rowMeta,
+                                            color = colors.onYellow,
+                                            modifier = Modifier.padding(
+                                                horizontal = LedgerSpace.sm,
+                                                vertical = LedgerSpace.xs,
+                                            ),
+                                        )
+                                    }
+                                }
+                                if (visibleAccounts.isNotEmpty()) {
+                                    Spacer(Modifier.height(LedgerSpace.xs))
+                                    HorizontalDivider(
+                                        thickness = LedgerStroke.rule,
+                                        color = colors.onHeaderBg.copy(alpha = 0.35f),
+                                    )
+                                    Spacer(Modifier.height(LedgerSpace.xs))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.lg),
+                                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        visibleAccounts.forEach { account ->
+                                            val balance = balances[account.id] ?: account.initialBalance
+                                            Column {
+                                                Text(
+                                                    text = account.name,
+                                                    style = LedgerType.rowMeta,
+                                                    color = colors.onHeaderBg,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = money.signed(balance, AmountKind.BALANCE),
+                                                    style = LedgerType.amount,
+                                                    color = colors.onHeaderBg,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -289,96 +393,46 @@ fun HomeContent(
             }
 
             item {
-                Surface(
-                    shape = LedgerShapes.card,
-                    color = colors.card,
-                    border = BorderStroke(1.dp, colors.rule),
+                // Satu-satunya elemen berbayangan padat 4dp pada Beranda: tombol Catat penuh selebar layar.
+                LedgerPrimaryButton(
+                    text = V3Strings.recordTitle(language),
+                    onClick = onRecord,
+                    elevated = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = LedgerSpace.lg),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(LedgerSpace.lg),
-                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
-                            Text(
-                                V3Strings.walletTotal(language),
-                                style = LedgerType.groupHeader,
-                                color = colors.inkMuted,
-                            )
-                            AmountText(
-                                amount = total,
-                                kind = AmountKind.BALANCE,
-                                money = money,
-                                style = LedgerType.amountHero,
-                            )
-                        }
-
-                        if (visibleAccounts.isNotEmpty()) {
-                            HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.lg),
-                                verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                visibleAccounts.forEach { account ->
-                                    Column {
-                                        Text(
-                                            account.name,
-                                            style = LedgerType.rowMeta,
-                                            color = colors.inkMuted,
-                                            maxLines = 1,
-                                        )
-                                        AmountText(
-                                            amount = balances[account.id] ?: account.initialBalance,
-                                            kind = AmountKind.BALANCE,
-                                            money = money,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        HomeActionBar(
-                            language = language,
-                            onRecord = onRecord,
-                            onOpenReports = onOpenReports,
-                        )
-                    }
-                }
+                )
             }
 
             if (pendingReviewCount > 0) {
                 item {
                     Surface(
-                        shape = LedgerShapes.field,
-                        color = colors.card,
-                        border = BorderStroke(1.dp, colors.rule),
+                        shape = LedgerShapes.card,
+                        color = colors.yellow,
+                        contentColor = colors.onYellow,
+                        border = BorderStroke(LedgerStroke.border, colors.ink),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = LedgerSpace.lg),
+                            .padding(horizontal = LedgerSpace.lg)
+                            .clickable(role = Role.Button, onClick = onOpenReview)
+                            .heightIn(min = LedgerSpace.touchTarget)
+                            .testTag("home_review_queue_row"),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(onClick = onOpenReview)
-                                .heightIn(min = LedgerSpace.touchTarget)
-                                .padding(horizontal = LedgerSpace.md, vertical = LedgerSpace.sm)
-                                .testTag("home_review_queue_row"),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                .padding(horizontal = LedgerSpace.lg, vertical = LedgerSpace.md),
+                            verticalArrangement = Arrangement.spacedBy(LedgerSpace.hairline),
                         ) {
                             Text(
                                 text = V3Strings.reviewQueueRow(language, pendingReviewCount),
                                 style = LedgerType.rowTitle,
-                                color = colors.ink,
+                                color = colors.onYellow,
                             )
                             Text(
                                 text = V3Strings.reviewQueueSubtitle(language),
                                 style = LedgerType.rowMeta,
-                                color = colors.inkMuted,
+                                color = colors.onYellow,
                             )
                         }
                     }
@@ -387,138 +441,97 @@ fun HomeContent(
 
             if (budgetWarning != null) {
                 item {
-                    Surface(
-                        shape = LedgerShapes.field,
-                        color = colors.stampContainer,
-                        border = BorderStroke(1.dp, colors.stamp.copy(alpha = 0.35f)),
+                    val headerBg = if (budgetWarning.exceeded) colors.stamp else colors.yellow
+                    val headerFg = if (budgetWarning.exceeded) colors.onStamp else colors.onYellow
+                    val bodyBg = if (budgetWarning.exceeded) colors.stampContainer else colors.yellowSoft
+                    LedgerCard(
+                        elevated = false,
+                        containerColor = bodyBg,
+                        headerColor = headerBg,
+                        headerContentColor = headerFg,
+                        header = {
+                            Text(
+                                text = if (budgetWarning.exceeded) {
+                                    if (language == "en") "Budget exceeded" else "Anggaran lewat batas"
+                                } else {
+                                    if (language == "en") "Budget nearly reached" else "Anggaran hampir lewat"
+                                },
+                                style = LedgerType.groupHeader,
+                                color = headerFg,
+                            )
+                        },
+                        bodyPadding = PaddingValues(horizontal = LedgerSpace.lg, vertical = LedgerSpace.md),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = LedgerSpace.lg)
+                            .clickable(role = Role.Button, onClick = onOpenPlan)
+                            .testTag("home_budget_warning"),
+                    ) {
+                        Text(
+                            text = V3Strings.homeBudgetWarning(language, budgetWarning, money),
+                            style = LedgerType.rowMeta,
+                            color = colors.ink,
+                        )
+                    }
+                }
+            }
+
+            item {
+                TodayBlocksSection(
+                    language = language,
+                    todayLabel = todayLabel,
+                    incomeToday = incomeToday,
+                    expenseToday = expenseToday,
+                    transferToday = transferToday,
+                    todayNet = todayNet,
+                    money = money,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LedgerSpace.lg),
+                )
+            }
+
+            item {
+                LedgerSecondaryButton(
+                    text = V3Strings.navReports(language),
+                    onClick = onOpenReports,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = LedgerSpace.lg)
+                        .testTag("home_open_reports_btn"),
+                )
+            }
+
+            if (entries.isEmpty()) {
+                item {
+                    LedgerCard(
+                        elevated = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = LedgerSpace.lg),
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onOpenPlan)
-                                .heightIn(min = LedgerSpace.touchTarget)
-                                .padding(horizontal = LedgerSpace.md, vertical = LedgerSpace.sm)
-                                .testTag("home_budget_warning"),
-                            contentAlignment = Alignment.CenterStart,
+                                .size(44.dp)
+                                .background(colors.cobaltSoft, LedgerShapes.field),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = V3Strings.homeBudgetWarning(language, budgetWarning, money),
-                                style = LedgerType.rowMeta,
-                                color = colors.onStampContainer,
+                            Icon(
+                                imageVector = LedgerIcons.MenuBook,
+                                contentDescription = null,
+                                tint = colors.ink,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
-                    }
-                }
-            }
-
-            item {
-                Surface(
-                    shape = LedgerShapes.card,
-                    color = colors.card,
-                    border = BorderStroke(1.dp, colors.rule),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = LedgerSpace.lg),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(LedgerSpace.lg),
-                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                V3Strings.homeToday(language),
-                                style = LedgerType.groupHeader,
-                                color = colors.ink,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                todayLabel,
-                                style = LedgerType.rowMeta,
-                                color = colors.inkMuted,
-                            )
-                        }
-                        LeaderLine(
-                            title = {
-                                Text(V3Strings.incomeShort(language), style = LedgerType.rowMeta, color = colors.inkMuted)
-                            },
-                            amount = { AmountText(incomeToday, AmountKind.INCOME, money) },
+                        Text(
+                            text = V3Strings.homeEmpty(language),
+                            style = LedgerType.rowMeta,
+                            color = colors.ink,
                         )
-                        LeaderLine(
-                            title = {
-                                Text(V3Strings.expenseShort(language), style = LedgerType.rowMeta, color = colors.inkMuted)
-                            },
-                            amount = { AmountText(expenseToday, AmountKind.EXPENSE, money) },
+                        LedgerSecondaryButton(
+                            text = V3Strings.homeOpenSettings(language),
+                            onClick = onOpenSettings,
                         )
-                        HorizontalDivider(thickness = 1.dp, color = colors.rule)
-                        LeaderLine(
-                            title = {
-                                Text(V3Strings.dayNetShort(language), style = LedgerType.rowMeta, color = colors.ink)
-                            },
-                            amount = {
-                                val netKind = if (todayNet > 0.0) AmountKind.INCOME else AmountKind.BALANCE
-                                AmountText(todayNet, netKind, money)
-                            },
-                        )
-                    }
-                }
-            }
-
-            if (entries.isEmpty()) {
-                item {
-                    Surface(
-                        shape = LedgerShapes.card,
-                        color = colors.card,
-                        border = BorderStroke(1.dp, colors.rule),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = LedgerSpace.lg),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(LedgerSpace.lg),
-                            verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .background(colors.cardPressed, LedgerShapes.field),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = LedgerIcons.MenuBook,
-                                    contentDescription = null,
-                                    tint = colors.green,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            Text(
-                                V3Strings.homeEmpty(language),
-                                style = LedgerType.rowMeta,
-                                color = colors.ink,
-                            )
-                            OutlinedButton(
-                                onClick = onOpenSettings,
-                                shape = LedgerShapes.button,
-                                border = BorderStroke(1.dp, colors.rule),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = colors.paper,
-                                    contentColor = colors.green,
-                                ),
-                                modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
-                            ) {
-                                Text(V3Strings.homeOpenSettings(language), style = LedgerType.rowTitle)
-                            }
-                        }
                     }
                 }
             } else {
@@ -536,7 +549,7 @@ fun HomeContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                V3Strings.homeRecent(language),
+                                text = V3Strings.homeRecent(language),
                                 style = LedgerType.groupHeader,
                                 color = colors.ink,
                                 modifier = Modifier.semantics { heading() },
@@ -545,25 +558,23 @@ fun HomeContent(
                                 onClick = onOpenBook,
                                 modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                             ) {
-                                Text(V3Strings.homeOpenBook(language), color = colors.green, style = LedgerType.rowMeta)
+                                Text(
+                                    text = V3Strings.homeOpenBook(language),
+                                    color = colors.cobalt,
+                                    style = LedgerType.rowMeta,
+                                    fontWeight = FontWeight.Bold,
+                                )
                             }
                         }
-                        Surface(
-                            shape = LedgerShapes.card,
-                            color = colors.card,
-                            border = BorderStroke(1.dp, colors.rule),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                recent.forEachIndexed { index, entry ->
-                                    EntryRow(
-                                        entry = entry,
-                                        language = language,
-                                        money = money,
-                                        now = now,
-                                        showRule = index < recent.lastIndex,
-                                    )
-                                }
+                        LedgerBoard(elevated = false) {
+                            recent.forEachIndexed { index, entry ->
+                                EntryRow(
+                                    entry = entry,
+                                    language = language,
+                                    money = money,
+                                    now = now,
+                                    showRule = index < recent.lastIndex,
+                                )
                             }
                         }
                     }
@@ -574,68 +585,148 @@ fun HomeContent(
 }
 
 @Composable
-private fun HomeActionBar(
+private fun TodayBlocksSection(
     language: String,
-    onRecord: () -> Unit,
-    onOpenReports: () -> Unit,
+    todayLabel: String,
+    incomeToday: Double,
+    expenseToday: Double,
+    transferToday: Double,
+    todayNet: Double,
+    money: MoneyFormat,
+    modifier: Modifier = Modifier,
 ) {
     val colors = Ledger.colors
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stack = maxWidth < 280.dp || fontScale >= 1.6f
-        if (stack) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-            ) {
-                RecordButton(language, onRecord, Modifier.fillMaxWidth())
-                ReportsButton(language, onOpenReports, Modifier.fillMaxWidth())
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.md),
-            ) {
-                RecordButton(language, onRecord, Modifier.weight(1.25f))
-                ReportsButton(language, onOpenReports, Modifier.weight(1f))
+    val transferLabel = if (language == "en") "Move" else "Pindah"
+    val expenseBg = if (colors.isDark) colors.cardPressed else colors.ink
+    val expenseFg = if (colors.isDark) colors.ink else colors.paper
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = todayLabel,
+                style = LedgerType.groupHeader,
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            val netKind = if (todayNet > 0.0) AmountKind.INCOME else AmountKind.BALANCE
+            Text(
+                text = "${V3Strings.dayNetShort(language)}: ${money.signed(todayNet, netKind)}",
+                style = LedgerType.rowMeta,
+                color = colors.inkMuted,
+            )
+        }
+
+        LedgerBoard(elevated = false) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stacked = maxWidth < 300.dp || fontScale >= 1.4f
+                if (stacked) {
+                    Column(Modifier.fillMaxWidth()) {
+                        TodayBlockCell(
+                            label = V3Strings.incomeShort(language),
+                            amountText = money.signed(incomeToday, AmountKind.INCOME),
+                            background = colors.green,
+                            contentColor = colors.onGreen,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        LedgerBoardDivider()
+                        TodayBlockCell(
+                            label = V3Strings.expenseShort(language),
+                            amountText = money.signed(expenseToday, AmountKind.EXPENSE),
+                            background = expenseBg,
+                            contentColor = expenseFg,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        LedgerBoardDivider()
+                        TodayBlockCell(
+                            label = transferLabel,
+                            amountText = money.signed(transferToday, AmountKind.TRANSFER),
+                            background = colors.cobaltSoft,
+                            contentColor = colors.ink,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                    ) {
+                        TodayBlockCell(
+                            label = V3Strings.incomeShort(language),
+                            amountText = money.signed(incomeToday, AmountKind.INCOME),
+                            background = colors.green,
+                            contentColor = colors.onGreen,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        LedgerBoardDivider(vertical = true)
+                        TodayBlockCell(
+                            label = V3Strings.expenseShort(language),
+                            amountText = money.signed(expenseToday, AmountKind.EXPENSE),
+                            background = expenseBg,
+                            contentColor = expenseFg,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        LedgerBoardDivider(vertical = true)
+                        TodayBlockCell(
+                            label = transferLabel,
+                            amountText = money.signed(transferToday, AmountKind.TRANSFER),
+                            background = colors.cobaltSoft,
+                            contentColor = colors.ink,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RecordButton(language: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = Ledger.colors
-    Button(
-        onClick = onClick,
-        shape = LedgerShapes.button,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-        modifier = modifier.heightIn(min = LedgerSpace.touchTarget),
-    ) {
-        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(LedgerSpace.sm))
-        Text(V3Strings.recordTitle(language), style = LedgerType.rowTitle)
-    }
-}
-
-@Composable
-private fun ReportsButton(language: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = Ledger.colors
-    OutlinedButton(
-        onClick = onClick,
-        shape = LedgerShapes.button,
-        border = BorderStroke(1.dp, colors.rule),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = colors.paper,
-            contentColor = colors.ink,
-        ),
+private fun TodayBlockCell(
+    label: String,
+    amountText: String,
+    background: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
         modifier = modifier
-            .heightIn(min = LedgerSpace.touchTarget)
-            .testTag("home_open_reports_btn"),
+            .background(background)
+            .padding(horizontal = LedgerSpace.sm, vertical = LedgerSpace.md),
+        verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
     ) {
-        Icon(LedgerIcons.Assessment, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(LedgerSpace.sm))
-        Text(V3Strings.navReports(language), style = LedgerType.rowTitle, color = colors.ink)
+        Text(
+            text = label,
+            style = LedgerType.rowMeta,
+            color = contentColor,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = amountText,
+            style = LedgerType.amount.copy(
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = contentColor,
+            maxLines = 2,
+        )
     }
 }
 

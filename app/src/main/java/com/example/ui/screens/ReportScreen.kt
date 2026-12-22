@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,19 +22,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -51,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,8 +64,13 @@ import com.example.ui.ReportViewModel
 import com.example.ui.design.AmountText
 import com.example.ui.design.LeaderLine
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerCard
+import com.example.ui.design.LedgerHeaderBand
+import com.example.ui.design.LedgerPrimaryButton
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStatusCard
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.design.MotionPreset
 import com.example.ui.design.RecordSheet
@@ -177,57 +181,66 @@ fun ReportContent(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = contentMax)
-                .statusBarsPadding()
                 .testTag("report_lazy_list"),
             contentPadding = PaddingValues(bottom = LedgerSpace.xl),
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.lg),
         ) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = LedgerSpace.xs, end = LedgerSpace.lg, top = LedgerSpace.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                LedgerHeaderBand(
+                    containerColor = colors.headerBg,
+                    contentColor = colors.onHeaderBg,
+                    contentPadding = PaddingValues(
+                        start = LedgerSpace.xs,
+                        end = LedgerSpace.lg,
+                        top = LedgerSpace.md,
+                        bottom = LedgerSpace.md,
+                    ),
                 ) {
-                    IconButton(
-                        onClick = onBack,
+                    Row(
                         modifier = Modifier
-                            .size(LedgerSpace.touchTarget)
-                            .testTag("report_back_btn"),
+                            .fillMaxWidth()
+                            .statusBarsPadding(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = V3Strings.backLabel(language),
-                            tint = colors.ink,
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier
+                                .size(LedgerSpace.touchTarget)
+                                .testTag("report_back_btn"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = V3Strings.backLabel(language),
+                                tint = colors.onHeaderBg,
+                            )
+                        }
+                        Text(
+                            text = V3Strings.navReports(language),
+                            style = LedgerType.screenTitle,
+                            color = colors.onHeaderBg,
+                            modifier = Modifier.semantics { heading() },
                         )
                     }
-                    Text(
-                        text = V3Strings.navReports(language),
-                        style = LedgerType.screenTitle,
-                        color = colors.ink,
-                        modifier = Modifier.semantics { heading() },
-                    )
                 }
             }
 
             when (state) {
                 ReportUiState.Loading -> item {
-                    ReportMessage(
+                    LedgerStatusCard(
                         title = V3Strings.reportsLoading(language),
-                        body = null,
-                        actionLabel = null,
-                        onAction = {},
-                        loading = true,
+                        cardTag = "report_loading_state",
                     )
                 }
 
                 is ReportUiState.Failed -> item {
-                    ReportMessage(
+                    LedgerStatusCard(
                         title = V3Strings.reportsFailed(language),
                         body = V3Strings.bookFailedBody(language, state.cause),
                         actionLabel = V3Strings.retry(language),
                         onAction = onRetry,
+                        cardTag = "report_error_state",
+                        actionTag = "report_retry_btn",
                     )
                 }
 
@@ -235,27 +248,52 @@ fun ReportContent(
                     val snap = state.snapshot
                     if (!snap.hasAnyTransactions) {
                         item {
-                            ReportMessage(
-                                title = V3Strings.reportsEmptyTitle(language),
-                                body = V3Strings.reportsEmptyBody(language),
-                                actionLabel = V3Strings.recordSave(language),
-                                onAction = onRecord,
-                            )
+                            LedgerCard(
+                                elevated = false,
+                                bodyPadding = PaddingValues(LedgerSpace.lg),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
+                            ) {
+                                Text(
+                                    text = V3Strings.reportsEmptyTitle(language),
+                                    style = LedgerType.rowTitle,
+                                    color = colors.ink,
+                                )
+                                Text(
+                                    text = V3Strings.reportsEmptyBody(language),
+                                    style = LedgerType.rowMeta,
+                                    color = colors.inkMuted,
+                                )
+                                Spacer(Modifier.height(LedgerSpace.xs))
+                                LedgerPrimaryButton(
+                                    text = V3Strings.recordSave(language),
+                                    onClick = onRecord,
+                                    elevated = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     } else if (wide) {
                         item {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
                                 horizontalArrangement = Arrangement.spacedBy(LedgerSpace.lg),
+                                verticalAlignment = Alignment.Top,
                             ) {
-                                MonthSummaryCard(snap, language, money, Modifier.weight(1f))
+                                MonthSummaryCard(snap, language, money, elevated = true, modifier = Modifier.weight(1f))
                                 ForecastAndHealthCard(snap, language, money, Modifier.weight(1f))
                             }
                         }
                         item {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
                                 horizontalArrangement = Arrangement.spacedBy(LedgerSpace.lg),
+                                verticalAlignment = Alignment.Top,
                             ) {
                                 FourMonthComparisonCard(snap, language, money, Modifier.weight(1f))
                                 CategoryShareCard(snap, language, money, Modifier.weight(1f))
@@ -264,26 +302,43 @@ fun ReportContent(
                     } else {
                         item {
                             MonthSummaryCard(
-                                snap, language, money,
-                                Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                                snap = snap,
+                                language = language,
+                                money = money,
+                                elevated = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
                             )
                         }
                         item {
                             FourMonthComparisonCard(
-                                snap, language, money,
-                                Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                                snap = snap,
+                                language = language,
+                                money = money,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
                             )
                         }
                         item {
                             CategoryShareCard(
-                                snap, language, money,
-                                Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                                snap = snap,
+                                language = language,
+                                money = money,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
                             )
                         }
                         item {
                             ForecastAndHealthCard(
-                                snap, language, money,
-                                Modifier.fillMaxWidth().padding(horizontal = LedgerSpace.lg),
+                                snap = snap,
+                                language = language,
+                                money = money,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = LedgerSpace.lg),
                             )
                         }
                     }
@@ -297,33 +352,46 @@ fun ReportContent(
 private fun ReportCard(
     questionTitle: String,
     subtitle: String? = null,
+    headerColor: Color = Ledger.colors.cobaltSoft,
+    headerContentColor: Color = Ledger.colors.ink,
+    footerColor: Color? = null,
+    footerContentColor: Color = Ledger.colors.ink,
+    footer: (@Composable RowScope.() -> Unit)? = null,
+    elevated: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val colors = Ledger.colors
-    Surface(
+    LedgerCard(
         modifier = modifier,
-        shape = LedgerShapes.card,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.rule),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(LedgerSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
+        elevated = elevated,
+        headerColor = headerColor,
+        headerContentColor = headerContentColor,
+        header = {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(LedgerSpace.hairline),
+            ) {
                 Text(
                     text = questionTitle,
                     style = LedgerType.rowTitle,
-                    color = colors.ink,
+                    color = headerContentColor,
                     modifier = Modifier.semantics { heading() },
                 )
                 if (subtitle != null) {
-                    Text(subtitle, style = LedgerType.rowMeta, color = colors.inkMuted)
+                    Text(
+                        text = subtitle,
+                        style = LedgerType.rowMeta,
+                        color = headerContentColor,
+                    )
                 }
             }
-            content()
-        }
+        },
+        footerColor = footerColor,
+        footerContentColor = footerContentColor,
+        footer = footer,
+        bodyPadding = PaddingValues(LedgerSpace.lg),
+    ) {
+        content()
     }
 }
 
@@ -333,12 +401,26 @@ private fun MonthSummaryCard(
     snap: ReportSnapshot,
     language: String,
     money: MoneyFormat,
+    elevated: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = Ledger.colors
+    val negativeSavings = (snap.savingsRatePercent ?: 0.0) < 0.0
     ReportCard(
         questionTitle = V3Strings.reportMonthQuestion(language),
         subtitle = snap.currentMonthLabel,
+        headerColor = colors.headerBg,
+        headerContentColor = colors.onHeaderBg,
+        footerColor = if (negativeSavings) colors.stampContainer else colors.cobaltSoft,
+        footerContentColor = colors.ink,
+        footer = {
+            Text(
+                text = V3Strings.reportsTransferFootnote(language),
+                style = LedgerType.rowMeta,
+                color = colors.ink,
+            )
+        },
+        elevated = elevated,
         modifier = modifier.testTag("report_month_card"),
     ) {
         FlowRow(
@@ -364,14 +446,10 @@ private fun MonthSummaryCard(
             Text(
                 text = V3Strings.reportSavingsRate(language, rate.roundToInt()),
                 style = LedgerType.rowMeta,
-                color = if (rate < 0) colors.stamp else colors.inkMuted,
+                fontWeight = FontWeight.Bold,
+                color = if (rate < 0) colors.stamp else colors.ink,
             )
         }
-        Text(
-            text = V3Strings.reportsTransferFootnote(language),
-            style = LedgerType.rowMeta,
-            color = colors.inkMuted,
-        )
     }
 }
 
@@ -400,14 +478,16 @@ private fun FourMonthComparisonCard(
 
     ReportCard(
         questionTitle = V3Strings.reportFourMonthQuestion(language),
+        headerColor = colors.cobaltSoft,
+        headerContentColor = colors.ink,
         modifier = modifier.testTag("report_four_month_card"),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(LedgerSpace.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LegendDot(colors.green, V3Strings.incomeShort(language), colors.inkMuted)
-            LegendDot(colors.ink, V3Strings.expenseShort(language), colors.inkMuted)
+            LegendDot(colors.green, V3Strings.incomeShort(language), colors.ink)
+            LegendDot(colors.ink, V3Strings.expenseShort(language), colors.ink)
         }
 
         val chartDesc = months.joinToString("; ") { m ->
@@ -425,20 +505,20 @@ private fun FourMonthComparisonCard(
             val gap = 4.dp.toPx()
             val h = size.height
 
-            drawLine(colors.rule, Offset(0f, h - 1f), Offset(size.width, h - 1f), strokeWidth = 1.dp.toPx())
-            drawLine(colors.rule.copy(alpha = 0.6f), Offset(0f, h / 2f), Offset(size.width, h / 2f), strokeWidth = 1.dp.toPx())
+            drawLine(colors.ink, Offset(0f, h - 1.dp.toPx()), Offset(size.width, h - 1.dp.toPx()), strokeWidth = LedgerStroke.border.toPx())
+            drawLine(colors.rule, Offset(0f, h / 2f), Offset(size.width, h / 2f), strokeWidth = LedgerStroke.rule.toPx())
 
             months.forEachIndexed { idx, m ->
                 val cx = slotW * idx + slotW / 2f
-                val incH = ((m.income / maxVal).toFloat() * (h - 8.dp.toPx()) * barProgress).coerceAtLeast(if (m.income > 0) 2.dp.toPx() else 0f)
-                val expH = ((m.expense / maxVal).toFloat() * (h - 8.dp.toPx()) * barProgress).coerceAtLeast(if (m.expense > 0) 2.dp.toPx() else 0f)
-                val alpha = if (idx == selectedIdx) 1f else 0.72f
-                val r = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                val incH = ((m.income / maxVal).toFloat() * (h - 10.dp.toPx()) * barProgress).coerceAtLeast(if (m.income > 0) 3.dp.toPx() else 0f)
+                val expH = ((m.expense / maxVal).toFloat() * (h - 10.dp.toPx()) * barProgress).coerceAtLeast(if (m.expense > 0) 3.dp.toPx() else 0f)
+                val alpha = if (idx == selectedIdx) 1f else 0.55f
+                val r = CornerRadius(2.dp.toPx(), 2.dp.toPx())
 
                 if (incH > 0f) {
                     drawRoundRect(
                         color = colors.green.copy(alpha = alpha),
-                        topLeft = Offset(cx - barW - gap / 2f, h - incH),
+                        topLeft = Offset(cx - barW - gap / 2f, h - 2.dp.toPx() - incH),
                         size = Size(barW, incH),
                         cornerRadius = r,
                     )
@@ -446,7 +526,7 @@ private fun FourMonthComparisonCard(
                 if (expH > 0f) {
                     drawRoundRect(
                         color = colors.ink.copy(alpha = alpha),
-                        topLeft = Offset(cx + gap / 2f, h - expH),
+                        topLeft = Offset(cx + gap / 2f, h - 2.dp.toPx() - expH),
                         size = Size(barW, expH),
                         cornerRadius = r,
                     )
@@ -460,14 +540,25 @@ private fun FourMonthComparisonCard(
             verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
         ) {
             months.forEachIndexed { idx, m ->
+                val selected = selectedIdx == idx
                 FilterChip(
-                    selected = selectedIdx == idx,
+                    selected = selected,
                     onClick = { selectedIdx = idx },
-                    label = { Text(m.shortLabel, style = LedgerType.rowMeta) },
+                    label = { Text(m.shortLabel, style = LedgerType.rowMeta, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                     shape = LedgerShapes.chip,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = selected,
+                        borderColor = colors.ink,
+                        selectedBorderColor = colors.ink,
+                        borderWidth = LedgerStroke.border,
+                        selectedBorderWidth = LedgerStroke.border,
+                    ),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.greenContainer,
-                        selectedLabelColor = colors.onGreenContainer,
+                        containerColor = colors.card,
+                        labelColor = colors.ink,
+                        selectedContainerColor = colors.cobaltSoft,
+                        selectedLabelColor = colors.ink,
                     ),
                     modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                 )
@@ -534,6 +625,8 @@ private fun CategoryShareCard(
     ReportCard(
         questionTitle = V3Strings.reportCategoryQuestion(language),
         subtitle = snap.currentMonthLabel,
+        headerColor = colors.cobaltSoft,
+        headerContentColor = colors.ink,
         modifier = modifier.testTag("report_categories_card"),
     ) {
         if (snap.categories.isEmpty()) {
@@ -549,19 +642,10 @@ private fun CategoryShareCard(
                             title = { Text("$label ($pct%)", style = LedgerType.rowTitle, color = colors.ink) },
                             amount = { AmountText(share.amount, AmountKind.EXPENSE, money) },
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .background(colors.cardPressed, LedgerShapes.chip),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(fraction.coerceAtLeast(0.02f))
-                                    .height(6.dp)
-                                    .background(colors.ink, LedgerShapes.chip),
-                            )
-                        }
+                        ReportDataBar(
+                            fraction = fraction.coerceAtLeast(0.02f),
+                            fillColor = colors.ink,
+                        )
                     }
                 }
             }
@@ -569,6 +653,7 @@ private fun CategoryShareCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ForecastAndHealthCard(
     snap: ReportSnapshot,
@@ -584,15 +669,52 @@ private fun ForecastAndHealthCard(
         animationSpec = ledgerSpec(MotionPreset.Data),
         label = "health_score_bar",
     )
-    val scoreColor = when {
-        snap.healthScore >= 70 -> colors.green
-        snap.healthScore >= 50 -> colors.ink
-        else -> colors.stamp
+    val (headerBg, headerFg, footerBg, barColor, labelColor) = when {
+        snap.healthScore >= 70 -> ReportHealthPalette(
+            headerBg = colors.green,
+            headerFg = colors.onGreen,
+            footerBg = colors.greenContainer,
+            barColor = colors.green,
+            labelColor = colors.green,
+        )
+        snap.healthScore >= 50 -> ReportHealthPalette(
+            headerBg = colors.yellow,
+            headerFg = colors.onYellow,
+            footerBg = colors.yellowSoft,
+            barColor = colors.yellow,
+            labelColor = colors.ink,
+        )
+        else -> ReportHealthPalette(
+            headerBg = colors.stamp,
+            headerFg = colors.onStamp,
+            footerBg = colors.stampContainer,
+            barColor = colors.stamp,
+            labelColor = colors.stamp,
+        )
     }
 
     ReportCard(
         questionTitle = V3Strings.reportForecastQuestion(language),
         subtitle = V3Strings.reportForecastBasis(language),
+        headerColor = headerBg,
+        headerContentColor = headerFg,
+        footerColor = footerBg,
+        footerContentColor = colors.ink,
+        footer = {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+            ) {
+                Text(V3Strings.reportHealthScoreTitle(language), style = LedgerType.groupHeader, color = colors.ink)
+                Text(
+                    text = "${V3Strings.reportHealthScoreValue(language, snap.healthScore)} | ${V3Strings.reportHealthLabel(language, snap.healthScore)}",
+                    style = LedgerType.rowMeta,
+                    fontWeight = FontWeight.Bold,
+                    color = labelColor,
+                )
+            }
+        },
         modifier = modifier.testTag("report_forecast_card"),
     ) {
         LeaderLine(
@@ -604,76 +726,54 @@ private fun ForecastAndHealthCard(
             amount = { AmountText(snap.dailyBurnRate, AmountKind.EXPENSE, money) },
         )
         Spacer(Modifier.height(LedgerSpace.xs))
-        Column(verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
-            ) {
-                Text(V3Strings.reportHealthScoreTitle(language), style = LedgerType.groupHeader, color = colors.ink)
-                Text(
-                    text = "${V3Strings.reportHealthScoreValue(language, snap.healthScore)} · ${V3Strings.reportHealthLabel(language, snap.healthScore)}",
-                    style = LedgerType.rowMeta,
-                    color = scoreColor,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .background(colors.cardPressed, LedgerShapes.chip),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(scoreFill.coerceAtLeast(0.02f))
-                        .height(8.dp)
-                        .background(scoreColor, LedgerShapes.chip),
-                )
-            }
-        }
+        ReportDataBar(
+            fraction = scoreFill.coerceAtLeast(0.02f),
+            fillColor = barColor,
+        )
+    }
+}
+
+private data class ReportHealthPalette(
+    val headerBg: Color,
+    val headerFg: Color,
+    val footerBg: Color,
+    val barColor: Color,
+    val labelColor: Color,
+)
+
+@Composable
+private fun ReportDataBar(
+    fraction: Float,
+    fillColor: Color,
+) {
+    val colors = Ledger.colors
+    val shape = LedgerShapes.chip
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(10.dp)
+            .clip(shape)
+            .background(colors.cardPressed)
+            .border(BorderStroke(LedgerStroke.rule, colors.ink), shape),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .height(10.dp)
+                .background(fillColor),
+        )
     }
 }
 
 @Composable
 private fun LegendDot(color: Color, label: String, textColor: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
-        Box(Modifier.size(10.dp).background(color, LedgerShapes.chip))
+        Box(
+            Modifier
+                .size(12.dp)
+                .background(color, LedgerShapes.chip)
+                .border(BorderStroke(LedgerStroke.rule, Ledger.colors.ink), LedgerShapes.chip),
+        )
         Text(label, style = LedgerType.rowMeta, color = textColor)
-    }
-}
-
-@Composable
-private fun ReportMessage(
-    title: String,
-    body: String?,
-    actionLabel: String?,
-    onAction: () -> Unit,
-    loading: Boolean = false,
-) {
-    val colors = Ledger.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = LedgerSpace.lg, vertical = LedgerSpace.xl),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                color = colors.green,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        Text(title, style = LedgerType.rowTitle, color = colors.ink)
-        if (body != null) Text(body, style = LedgerType.rowMeta, color = colors.inkMuted)
-        if (actionLabel != null) {
-            Button(
-                onClick = onAction,
-                shape = LedgerShapes.button,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
-            ) { Text(actionLabel, style = LedgerType.rowTitle) }
-        }
     }
 }

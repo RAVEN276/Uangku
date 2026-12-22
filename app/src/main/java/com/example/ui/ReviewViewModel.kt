@@ -15,6 +15,7 @@ import com.example.data.model.TransferSource
 import com.example.data.repository.FinanceRepository
 import com.example.domain.NotificationDecisionEngine
 import com.example.service.MyNotificationListenerService
+import com.example.service.TransactionNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,6 +129,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
             )
             val id = repository.insertTransactionReturningId(tx).toInt()
             repository.updatePendingEvent(event.copy(status = PendingStatus.CONFIRMED))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
             withContext(Dispatchers.Main) { onSaved(tx.copy(id = id)) }
         }
     }
@@ -136,6 +138,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteTransaction(insertedTx)
             repository.updatePendingEvent(event.copy(status = PendingStatus.OPEN))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
         }
     }
 
@@ -161,6 +164,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
             )
             val id = repository.insertTransferReturningId(transfer).toInt()
             repository.updatePendingEvent(event.copy(status = PendingStatus.CONFIRMED))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
             withContext(Dispatchers.Main) { onSaved(transfer.copy(id = id)) }
         }
     }
@@ -169,12 +173,14 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteTransfer(insertedTransfer)
             repository.updatePendingEvent(event.copy(status = PendingStatus.OPEN))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
         }
     }
 
     fun dismissEvent(event: PendingEvent, onDone: () -> Unit = {}) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updatePendingEvent(event.copy(status = PendingStatus.DISMISSED))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
             withContext(Dispatchers.Main) { onDone() }
         }
     }
@@ -182,12 +188,14 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
     fun restoreEvent(event: PendingEvent) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updatePendingEvent(event.copy(status = PendingStatus.OPEN))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
         }
     }
 
     fun confirmAccount(account: Account, openingBalance: Double = account.initialBalance) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateAccount(account.copy(isConfirmed = true, initialBalance = openingBalance))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
         }
     }
 
@@ -203,6 +211,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateAccount(account.copy(isArchived = true))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
         }
     }
 
@@ -218,6 +227,7 @@ class ReviewViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateAccount(account.copy(isArchived = false))
+            TransactionNotifier.syncReviewNotificationFromDb(getApplication(), hasNewItem = false, repository = repository)
         }
     }
 }

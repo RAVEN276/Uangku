@@ -7,10 +7,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,7 +50,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,8 +65,10 @@ import com.example.ui.OnboardingAccountPreset
 import com.example.ui.OnboardingAccountSelection
 import com.example.ui.OnboardingViewModel
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerHeaderBand
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.design.MotionPreset
 import com.example.ui.design.ledgerSpec
@@ -181,6 +189,21 @@ fun OnboardingContent(
         )
     }
 
+    val snackbarBg = if (colors.isDark) colors.cobaltSoft else colors.ink
+    val snackbarFg = if (colors.isDark) colors.ink else colors.paper
+
+    val stepTitle = when (step) {
+        0 -> V3Strings.onboardingStep1Title(language)
+        1 -> V3Strings.onboardingStep2Title(language)
+        else -> V3Strings.onboardingStep3Title(language)
+    }
+    val stepSubtitle = when (step) {
+        0 -> V3Strings.onboardingStep1Subtitle(language)
+        1 -> V3Strings.onboardingStep2Subtitle(language)
+        else -> V3Strings.onboardingStep3Subtitle(language)
+    }
+    val stepNumber = "0${step + 1}"
+
     BackHandler(enabled = step > 0 && !isSaving) {
         step -= 1
     }
@@ -188,7 +211,17 @@ fun OnboardingContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.paper,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = LedgerShapes.button,
+                    containerColor = snackbarBg,
+                    contentColor = snackbarFg,
+                    actionColor = colors.yellow,
+                )
+            }
+        },
     ) { innerPadding ->
         BoxWithConstraints(
             modifier = Modifier
@@ -203,74 +236,83 @@ fun OnboardingContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp)
-                    .padding(horizontal = horizontalPad, vertical = LedgerSpace.lg),
-                verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
+                    .widthIn(max = 600.dp),
             ) {
-                // Header langkah & pemilih bahasa
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                // Bilah atas biru kobalt ringkas (tetap): kembali, penanda langkah, dan bahasa
+                LedgerHeaderBand(
+                    containerColor = colors.headerBg,
+                    contentColor = colors.onHeaderBg,
+                    showBottomBorder = false,
+                    contentPadding = PaddingValues(
+                        horizontal = horizontalPad,
+                        vertical = LedgerSpace.xs,
+                    ),
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
                     ) {
-                        if (step > 0) {
-                            IconButton(
-                                onClick = { if (!isSaving) step -= 1 },
-                                modifier = Modifier.testTag("onboarding_back_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = V3Strings.backLabel(language),
-                                    tint = colors.ink,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (step > 0) {
+                                IconButton(
+                                    onClick = { if (!isSaving) step -= 1 },
+                                    modifier = Modifier.testTag("onboarding_back_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = V3Strings.backLabel(language),
+                                        tint = colors.onHeaderBg,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = V3Strings.onboardingStepLabel(language, step + 1, 3),
+                                style = LedgerType.groupHeader,
+                                color = colors.onHeaderBg,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testTag("onboarding_step_indicator"),
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
+                            listOf("id" to "ID", "en" to "EN").forEach { (code, label) ->
+                                val selected = if (code == "en") language.equals("en", ignoreCase = true) else !language.equals("en", ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectLanguage(code) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = LedgerType.navLabel,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    },
+                                    shape = LedgerShapes.chip,
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = colors.ink,
+                                        selectedBorderColor = colors.ink,
+                                        borderWidth = LedgerStroke.border,
+                                        selectedBorderWidth = LedgerStroke.border,
+                                    ),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = colors.card,
+                                        labelColor = colors.ink,
+                                        selectedContainerColor = colors.yellow,
+                                        selectedLabelColor = colors.onYellow,
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = LedgerSpace.touchTarget)
+                                        .testTag("onboarding_lang_$code"),
                                 )
                             }
                         }
-                        Text(
-                            text = V3Strings.onboardingStepLabel(language, step + 1, 3),
-                            style = LedgerType.groupHeader,
-                            color = colors.inkMuted,
-                            modifier = Modifier.testTag("onboarding_step_indicator"),
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs)) {
-                        listOf("id" to "ID", "en" to "EN").forEach { (code, label) ->
-                            val selected = if (code == "en") language.equals("en", ignoreCase = true) else !language.equals("en", ignoreCase = true)
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectLanguage(code) },
-                                label = { Text(label, style = LedgerType.navLabel) },
-                                shape = LedgerShapes.chip,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = colors.card,
-                                    labelColor = colors.ink,
-                                    selectedContainerColor = colors.greenContainer,
-                                    selectedLabelColor = colors.onGreenContainer,
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = LedgerSpace.touchTarget)
-                                    .testTag("onboarding_lang_$code"),
-                            )
-                        }
-                    }
-                }
-
-                // Garis kemajuan 3 langkah
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
-                ) {
-                    for (idx in 0..2) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(3.dp)
-                                .background(if (idx <= step) colors.green else colors.rule)
-                        )
                     }
                 }
 
@@ -285,6 +327,76 @@ fun OnboardingContent(
                         .weight(1f)
                         .verticalScroll(stepScrollState),
                 ) {
+                    // Lanjutan pita kepala biru kobalt (ikut tergulir): angka langkah besar, judul, dan indikator 3 segmen
+                    LedgerHeaderBand(
+                        containerColor = colors.headerBg,
+                        contentColor = colors.onHeaderBg,
+                        contentPadding = PaddingValues(
+                            start = horizontalPad,
+                            end = horizontalPad,
+                            top = LedgerSpace.xs,
+                            bottom = LedgerSpace.md,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.md),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text(
+                                    text = stepNumber,
+                                    style = LedgerType.amountHero.copy(
+                                        fontSize = 44.sp,
+                                        lineHeight = 52.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    ),
+                                    color = colors.yellow,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                                ) {
+                                    Text(
+                                        text = stepTitle,
+                                        style = LedgerType.screenTitle,
+                                        color = colors.onHeaderBg,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(
+                                        text = stepSubtitle,
+                                        style = LedgerType.rowMeta,
+                                        color = colors.onHeaderBg,
+                                    )
+                                }
+                            }
+
+                            // Indikator kemajuan 3 segmen rata berbingkai tinta 2dp
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+                            ) {
+                                for (idx in 0..2) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(8.dp)
+                                            .background(if (idx <= step) colors.yellow else colors.card)
+                                            .border(LedgerStroke.border, colors.ink),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPad, vertical = LedgerSpace.lg),
+                    ) {
                     val softSpec = ledgerSpec<Float>(MotionPreset.Soft)
                     AnimatedContent(
                         targetState = step,
@@ -401,6 +513,7 @@ fun OnboardingContent(
                             },
                         )
                         }
+                    }
                     }
                     Spacer(Modifier.height(LedgerSpace.md))
                 }

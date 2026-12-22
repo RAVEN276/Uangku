@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,25 +24,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import com.example.ui.design.LedgerIcons
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,9 +72,16 @@ import com.example.ui.PlanViewModel
 import com.example.ui.design.AmountText
 import com.example.ui.design.LeaderLine
 import com.example.ui.design.Ledger
+import com.example.ui.design.LedgerCard
 import com.example.ui.design.LedgerDatePickerUtils
+import com.example.ui.design.LedgerHeaderBand
+import com.example.ui.design.LedgerIcons
+import com.example.ui.design.LedgerPrimaryButton
+import com.example.ui.design.LedgerSecondaryButton
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStatusCard
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.design.MotionPreset
 import com.example.ui.design.ledgerSpec
@@ -89,9 +91,13 @@ import kotlinx.coroutines.launch
 
 enum class PlanSectionFilter { ALL, BUDGETS, GOALS, BILLS }
 
+private const val BILL_DUE_SOON_MILLIS = 3L * 86_400_000L
+
 /**
- * Rencana v3 dalam gaya Buku Kas: anggaran, target menabung berbasis rekening & transfer,
- * dan tagihan rutin dengan pencatatan pembayaran yang bisa dibatalkan.
+ * Rencana v3 tema kobalt-kuning-tinta: tiap anggaran, target, dan tagihan berupa kartu
+ * berkepala warna sesuai keadaan (biru normal, kuning hampir lewat/perlu perhatian,
+ * merah lewat batas, hijau lunas/tercapai), badan putih/permukaan, dan kaki warna lembut
+ * untuk catatan. Keadaan selalu ditulis dalam teks juga.
  */
 @Composable
 fun BudgetScreen(
@@ -318,11 +324,12 @@ fun PlanContent(
     var filter by remember { mutableStateOf(PlanSectionFilter.ALL) }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = colors.paper,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
         modifier = modifier
             .fillMaxSize()
+            .background(colors.paper)
             .testTag("plan_screen"),
     ) { padding ->
         Box(
@@ -335,53 +342,72 @@ fun PlanContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = LedgerSpace.contentMaxWidth)
-                    .statusBarsPadding()
                     .testTag("plan_lazy_list"),
                 contentPadding = PaddingValues(bottom = LedgerSpace.xl),
                 verticalArrangement = Arrangement.spacedBy(LedgerSpace.md),
             ) {
                 item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = LedgerSpace.lg)
-                            .padding(top = LedgerSpace.lg),
-                        verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                    LedgerHeaderBand(
+                        containerColor = colors.headerBg,
+                        contentColor = colors.onHeaderBg,
+                        contentPadding = PaddingValues(
+                            horizontal = LedgerSpace.lg,
+                            vertical = LedgerSpace.md,
+                        ),
                     ) {
-                        Text(
-                            text = V3Strings.planTitle(language),
-                            style = LedgerType.screenTitle,
-                            color = colors.ink,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                                .statusBarsPadding(),
                         ) {
-                            listOf(
-                                PlanSectionFilter.ALL to V3Strings.planFilterAll(language),
-                                PlanSectionFilter.BUDGETS to V3Strings.planSectionBudgets(language),
-                                PlanSectionFilter.GOALS to V3Strings.planSectionGoals(language),
-                                PlanSectionFilter.BILLS to V3Strings.planSectionBills(language),
-                            ).forEach { (key, label) ->
-                                FilterChip(
-                                    selected = filter == key,
-                                    onClick = { filter = key },
-                                    label = { Text(label, style = LedgerType.rowMeta, maxLines = 1) },
-                                    shape = LedgerShapes.chip,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = colors.card,
-                                        labelColor = colors.ink,
-                                        selectedContainerColor = colors.greenContainer,
-                                        selectedLabelColor = colors.onGreenContainer,
-                                    ),
-                                    modifier = Modifier
-                                        .heightIn(min = LedgerSpace.touchTarget)
-                                        .testTag("plan_filter_${key.name.lowercase()}"),
-                                )
-                            }
+                            Text(
+                                text = V3Strings.planTitle(language),
+                                style = LedgerType.screenTitle,
+                                color = colors.onHeaderBg,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = LedgerSpace.lg),
+                        horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+                    ) {
+                        listOf(
+                            PlanSectionFilter.ALL to V3Strings.planFilterAll(language),
+                            PlanSectionFilter.BUDGETS to V3Strings.planSectionBudgets(language),
+                            PlanSectionFilter.GOALS to V3Strings.planSectionGoals(language),
+                            PlanSectionFilter.BILLS to V3Strings.planSectionBills(language),
+                        ).forEach { (key, label) ->
+                            val selected = filter == key
+                            FilterChip(
+                                selected = selected,
+                                onClick = { filter = key },
+                                label = { Text(label, style = LedgerType.rowMeta, maxLines = 1) },
+                                shape = LedgerShapes.chip,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = colors.card,
+                                    labelColor = colors.ink,
+                                    selectedContainerColor = colors.cobaltSoft,
+                                    selectedLabelColor = colors.ink,
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = colors.ink,
+                                    selectedBorderColor = colors.ink,
+                                    borderWidth = LedgerStroke.border,
+                                    selectedBorderWidth = LedgerStroke.border,
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = LedgerSpace.touchTarget)
+                                    .testTag("plan_filter_${key.name.lowercase()}"),
+                            )
                         }
                     }
                 }
@@ -389,16 +415,13 @@ fun PlanContent(
                 when (state) {
                     PlanLoad.Loading -> {
                         item {
-                            PlanMessageCard(
-                                title = V3Strings.planLoading(language),
-                                body = null,
-                            )
+                            LedgerStatusCard(title = V3Strings.planLoading(language))
                         }
                     }
 
                     is PlanLoad.Failed -> {
                         item {
-                            PlanMessageCard(
+                            LedgerStatusCard(
                                 title = V3Strings.planFailed(language),
                                 body = V3Strings.bookFailedBody(language, state.cause),
                                 actionLabel = V3Strings.retry(language),
@@ -530,7 +553,7 @@ private fun PlanSectionHeader(
         Text(
             text = title,
             style = LedgerType.groupHeader,
-            color = colors.inkMuted,
+            color = colors.ink,
             modifier = Modifier.semantics { heading() },
         )
         TextButton(
@@ -539,9 +562,15 @@ private fun PlanSectionHeader(
                 .heightIn(min = LedgerSpace.touchTarget)
                 .testTag(actionTag),
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.green)
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.cobalt)
             Spacer(Modifier.width(LedgerSpace.xs))
-            Text(actionLabel, style = LedgerType.rowTitle, color = colors.green, maxLines = 1)
+            Text(
+                text = actionLabel,
+                style = LedgerType.rowTitle,
+                color = colors.cobalt,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -554,68 +583,18 @@ private fun PlanEmptySectionCard(
     tag: String,
 ) {
     val colors = Ledger.colors
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.rule),
+    LedgerCard(
+        elevated = false,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = LedgerSpace.lg)
             .testTag(tag),
     ) {
-        Column(
-            modifier = Modifier.padding(LedgerSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-        ) {
-            Text(message, style = LedgerType.rowMeta, color = colors.inkMuted)
-            OutlinedButton(
-                onClick = onAction,
-                shape = LedgerShapes.button,
-                border = BorderStroke(1.dp, colors.rule),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.green),
-                modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
-            ) {
-                Text(actionLabel, style = LedgerType.rowTitle)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlanMessageCard(
-    title: String,
-    body: String?,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    val colors = Ledger.colors
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.rule),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = LedgerSpace.lg),
-    ) {
-        Column(
-            modifier = Modifier.padding(LedgerSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-        ) {
-            Text(title, style = LedgerType.rowTitle, color = colors.ink)
-            if (!body.isNullOrBlank()) {
-                Text(body, style = LedgerType.rowMeta, color = colors.inkMuted)
-            }
-            if (actionLabel != null && onAction != null) {
-                Button(
-                    onClick = onAction,
-                    shape = LedgerShapes.button,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                    modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
-                ) {
-                    Text(actionLabel, style = LedgerType.rowTitle)
-                }
-            }
-        }
+        Text(message, style = LedgerType.rowMeta, color = colors.inkMuted)
+        LedgerSecondaryButton(
+            text = actionLabel,
+            onClick = onAction,
+        )
     }
 }
 
@@ -643,7 +622,30 @@ private fun PlanBudgetCard(
         animationSpec = ledgerSpec(MotionPreset.Data),
         label = "plan_budget_progress",
     )
-    val barColor = if (item.exceeded) colors.stamp else colors.green
+    val nearlyReached = !item.exceeded && item.percent >= item.budget.alertThresholdPercent
+    val (headerBg, headerFg, footerBg, barColor, stateLabel) = when {
+        item.exceeded -> PlanCardPalette(
+            headerBg = colors.stamp,
+            headerFg = colors.onStamp,
+            footerBg = colors.stampContainer,
+            barColor = colors.stamp,
+            stateLabel = if (language == "en") "Exceeded" else "Lewat batas",
+        )
+        nearlyReached -> PlanCardPalette(
+            headerBg = colors.yellow,
+            headerFg = colors.onYellow,
+            footerBg = colors.yellowSoft,
+            barColor = colors.yellow,
+            stateLabel = if (language == "en") "Nearly reached" else "Hampir lewat",
+        )
+        else -> PlanCardPalette(
+            headerBg = colors.headerBg,
+            headerFg = colors.onHeaderBg,
+            footerBg = colors.cobaltSoft,
+            barColor = colors.cobalt,
+            stateLabel = if (language == "en") "Normal" else "Normal",
+        )
+    }
     val statusText = if (item.exceeded) {
         V3Strings.planBudgetOverText(
             lang = language,
@@ -660,62 +662,72 @@ private fun PlanBudgetCard(
         )
     }
 
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.rule),
+    LedgerCard(
+        elevated = false,
+        headerColor = headerBg,
+        headerContentColor = headerFg,
+        header = {
+            Text(
+                text = label,
+                style = LedgerType.groupHeader,
+                color = headerFg,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(LedgerSpace.sm))
+            Text(
+                text = stateLabel,
+                style = LedgerType.rowMeta,
+                color = headerFg,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        footerColor = footerBg,
+        footerContentColor = colors.ink,
+        footer = {
+            Text(
+                text = statusText,
+                style = LedgerType.rowMeta,
+                color = colors.ink,
+            )
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = LedgerSpace.lg)
             .testTag("plan_budget_card_${item.budget.category}"),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(LedgerSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LeaderLine(
-                    modifier = Modifier.weight(1f),
-                    leaderColor = colors.leader,
-                    title = {
-                        Text(
-                            text = label,
-                            style = LedgerType.rowTitle,
-                            color = colors.ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    amount = {
-                        AmountText(
-                            amount = item.spent,
-                            kind = AmountKind.EXPENSE,
-                            money = money,
-                            style = LedgerType.amount,
-                        )
-                    },
-                )
-                IconButton(onClick = onEdit, modifier = Modifier.testTag("plan_edit_budget_${item.budget.category}")) {
-                    Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.inkMuted, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_budget_${item.budget.category}")) {
-                    Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            PlanDataProgressBar(fraction = progress, fillColor = barColor, trackColor = colors.cardPressed)
-
-            Text(
-                text = statusText,
-                style = LedgerType.rowMeta,
-                color = if (item.exceeded) colors.stamp else colors.inkMuted,
+            LeaderLine(
+                modifier = Modifier.weight(1f),
+                leaderColor = colors.leader,
+                title = {
+                    Text(
+                        text = if (language == "en") "Spent" else "Terpakai",
+                        style = LedgerType.rowMeta,
+                        color = colors.inkMuted,
+                    )
+                },
+                amount = {
+                    AmountText(
+                        amount = item.spent,
+                        kind = AmountKind.EXPENSE,
+                        money = money,
+                        style = LedgerType.amount,
+                    )
+                },
             )
+            IconButton(onClick = onEdit, modifier = Modifier.testTag("plan_edit_budget_${item.budget.category}")) {
+                Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.ink, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_budget_${item.budget.category}")) {
+                Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
+            }
         }
+        PlanDataProgressBar(fraction = progress, fillColor = barColor, trackColor = colors.cardPressed, borderColor = colors.ink)
     }
 }
 
@@ -741,121 +753,143 @@ private fun PlanSavingGoalCard(
         animationSpec = ledgerSpec(MotionPreset.Data),
         label = "plan_goal_progress",
     )
+    val palette = when {
+        item.percent >= 100 -> PlanCardPalette(
+            headerBg = colors.green,
+            headerFg = colors.onGreen,
+            footerBg = colors.greenContainer,
+            barColor = colors.green,
+            stateLabel = if (language == "en") "Reached" else "Tercapai",
+        )
+        item.linkedAccount == null -> PlanCardPalette(
+            headerBg = colors.yellow,
+            headerFg = colors.onYellow,
+            footerBg = colors.yellowSoft,
+            barColor = colors.cobalt,
+            stateLabel = if (language == "en") "Needs account" else "Perlu rekening",
+        )
+        else -> PlanCardPalette(
+            headerBg = colors.headerBg,
+            headerFg = colors.onHeaderBg,
+            footerBg = colors.cobaltSoft,
+            barColor = colors.cobalt,
+            stateLabel = if (language == "en") "In progress" else "Berjalan",
+        )
+    }
+    val accountNote = if (item.linkedAccount != null) {
+        V3Strings.planGoalLinkedAccount(language, item.linkedAccount.name)
+    } else {
+        V3Strings.planGoalLegacyNote(language)
+    }
+    val dateSuffix = item.goal.targetDate.takeIf { it.isNotBlank() }?.let { " | $it" }.orEmpty()
 
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.rule),
+    LedgerCard(
+        elevated = false,
+        headerColor = palette.headerBg,
+        headerContentColor = palette.headerFg,
+        header = {
+            Text(
+                text = item.goal.title,
+                style = LedgerType.groupHeader,
+                color = palette.headerFg,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(LedgerSpace.sm))
+            Text(
+                text = palette.stateLabel,
+                style = LedgerType.rowMeta,
+                color = palette.headerFg,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        footerColor = palette.footerBg,
+        footerContentColor = colors.ink,
+        footer = {
+            Text(
+                text = "$accountNote$dateSuffix",
+                style = LedgerType.rowMeta,
+                color = colors.ink,
+            )
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = LedgerSpace.lg)
             .testTag("plan_goal_card_${item.goal.id}"),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(LedgerSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            LeaderLine(
+                modifier = Modifier.weight(1f),
+                leaderColor = colors.leader,
+                title = {
+                    Text(
+                        text = if (language == "en") "Saved" else "Terkumpul",
+                        style = LedgerType.rowMeta,
+                        color = colors.inkMuted,
+                    )
+                },
+                amount = {
+                    AmountText(
+                        amount = item.collectedAmount,
+                        kind = AmountKind.BALANCE,
+                        money = money,
+                        style = LedgerType.amount,
+                    )
+                },
+            )
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.ink, modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_goal_${item.goal.id}")) {
+                Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        PlanDataProgressBar(fraction = progress, fillColor = palette.barColor, trackColor = colors.cardPressed, borderColor = colors.ink)
+
+        Text(
+            text = V3Strings.planGoalProgress(
+                lang = language,
+                saved = money.magnitude(item.collectedAmount),
+                target = money.magnitude(item.goal.targetAmount),
+                percent = item.percent,
+            ),
+            style = LedgerType.rowMeta,
+            color = colors.ink,
+        )
+
+        if (item.linkedAccount == null) {
+            LedgerSecondaryButton(
+                text = V3Strings.planGoalCreateAccount(language),
+                onClick = onCreateAccount,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("plan_goal_create_account_${item.goal.id}"),
+            )
+        } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
             ) {
-                LeaderLine(
-                    modifier = Modifier.weight(1f),
-                    leaderColor = colors.leader,
-                    title = {
-                        Text(
-                            text = item.goal.title,
-                            style = LedgerType.rowTitle,
-                            color = colors.ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    amount = {
-                        AmountText(
-                            amount = item.collectedAmount,
-                            kind = AmountKind.BALANCE,
-                            money = money,
-                            style = LedgerType.amount,
-                        )
-                    },
-                )
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.inkMuted, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_goal_${item.goal.id}")) {
-                    Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            PlanDataProgressBar(fraction = progress, fillColor = colors.green, trackColor = colors.cardPressed)
-
-            val accountNote = if (item.linkedAccount != null) {
-                V3Strings.planGoalLinkedAccount(language, item.linkedAccount.name)
-            } else {
-                V3Strings.planGoalLegacyNote(language)
-            }
-            val dateSuffix = item.goal.targetDate.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-            Text(
-                text = V3Strings.planGoalProgress(
-                    lang = language,
-                    saved = money.magnitude(item.collectedAmount),
-                    target = money.magnitude(item.goal.targetAmount),
-                    percent = item.percent,
-                ),
-                style = LedgerType.rowMeta,
-                color = colors.ink,
-            )
-            Text(
-                text = "$accountNote$dateSuffix",
-                style = LedgerType.rowMeta,
-                color = colors.inkMuted,
-            )
-
-            if (item.linkedAccount == null) {
-                OutlinedButton(
-                    onClick = onCreateAccount,
-                    shape = LedgerShapes.button,
-                    border = BorderStroke(1.dp, colors.rule),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.green),
+                LedgerPrimaryButton(
+                    text = V3Strings.planGoalDeposit(language),
+                    onClick = onDeposit,
+                    elevated = false,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = LedgerSpace.touchTarget)
-                        .testTag("plan_goal_create_account_${item.goal.id}"),
-                ) {
-                    Text(V3Strings.planGoalCreateAccount(language), style = LedgerType.rowTitle)
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
-                ) {
-                    Button(
-                        onClick = onDeposit,
-                        shape = LedgerShapes.button,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = LedgerSpace.touchTarget)
-                            .testTag("plan_goal_deposit_${item.goal.id}"),
-                    ) {
-                        Text(V3Strings.planGoalDeposit(language), style = LedgerType.rowTitle)
-                    }
-                    OutlinedButton(
-                        onClick = onWithdraw,
-                        shape = LedgerShapes.button,
-                        border = BorderStroke(1.dp, colors.rule),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.ink),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = LedgerSpace.touchTarget)
-                            .testTag("plan_goal_withdraw_${item.goal.id}"),
-                    ) {
-                        Text(V3Strings.planGoalWithdraw(language), style = LedgerType.rowTitle)
-                    }
-                }
+                        .weight(1f)
+                        .testTag("plan_goal_deposit_${item.goal.id}"),
+                )
+                LedgerSecondaryButton(
+                    text = V3Strings.planGoalWithdraw(language),
+                    onClick = onWithdraw,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("plan_goal_withdraw_${item.goal.id}"),
+                )
             }
         }
     }
@@ -876,135 +910,178 @@ private fun PlanRecurringBillCard(
         item.bill.billingCycle.contains("tahun", ignoreCase = true) -> V3Strings.planBillCycleYearly(language)
         else -> V3Strings.planBillCycleMonthly(language)
     }
+    val resolvedDueDate = LedgerDatePickerUtils.resolveBillDisplayDate(
+        rawDueDate = item.bill.dueDate,
+        cycle = item.bill.billingCycle,
+        isPaidThisCycle = item.isPaidThisCycle,
+        language = language,
+    )
+    val todayMillis = remember { LedgerDatePickerUtils.todayUtcMidnight() }
+    val dueMillis = remember(item.bill.dueDate) {
+        LedgerDatePickerUtils.parseExistingDateMillis(item.bill.dueDate)
+    }
+    val overdue = !item.isPaidThisCycle && dueMillis != null && dueMillis < todayMillis
+    val dueSoon = !item.isPaidThisCycle && dueMillis != null && !overdue && (dueMillis - todayMillis) <= BILL_DUE_SOON_MILLIS
 
-    Surface(
-        shape = LedgerShapes.card,
-        color = colors.card,
-        border = BorderStroke(1.dp, colors.rule),
+    val palette = when {
+        item.isPaidThisCycle -> PlanCardPalette(
+            headerBg = colors.green,
+            headerFg = colors.onGreen,
+            footerBg = colors.greenContainer,
+            barColor = colors.green,
+            stateLabel = V3Strings.planBillPaidStatus(language),
+        )
+        overdue -> PlanCardPalette(
+            headerBg = colors.stamp,
+            headerFg = colors.onStamp,
+            footerBg = colors.stampContainer,
+            barColor = colors.stamp,
+            stateLabel = if (language == "en") "Overdue" else "Lewat jatuh tempo",
+        )
+        dueSoon -> PlanCardPalette(
+            headerBg = colors.yellow,
+            headerFg = colors.onYellow,
+            footerBg = colors.yellowSoft,
+            barColor = colors.yellow,
+            stateLabel = if (language == "en") "Due soon" else "Segera jatuh tempo",
+        )
+        else -> PlanCardPalette(
+            headerBg = colors.headerBg,
+            headerFg = colors.onHeaderBg,
+            footerBg = colors.cobaltSoft,
+            barColor = colors.cobalt,
+            stateLabel = if (language == "en") "Unpaid" else "Belum dibayar",
+        )
+    }
+
+    LedgerCard(
+        elevated = false,
+        headerColor = palette.headerBg,
+        headerContentColor = palette.headerFg,
+        header = {
+            Text(
+                text = item.bill.title,
+                style = LedgerType.groupHeader,
+                color = palette.headerFg,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(LedgerSpace.sm))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
+            ) {
+                if (item.isPaidThisCycle) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = palette.headerFg,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Text(
+                    text = palette.stateLabel,
+                    style = LedgerType.rowMeta,
+                    color = palette.headerFg,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        footerColor = palette.footerBg,
+        footerContentColor = colors.ink,
+        footer = {
+            Text(
+                text = "$resolvedDueDate | $cycleLabel | ${AppStrings.translateCategory(item.bill.category, language)}",
+                style = LedgerType.rowMeta,
+                color = colors.ink,
+            )
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = LedgerSpace.lg)
             .testTag("plan_bill_card_${item.bill.id}"),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(LedgerSpace.lg),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpace.sm),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LeaderLine(
-                    modifier = Modifier.weight(1f),
-                    leaderColor = colors.leader,
-                    title = {
-                        Text(
-                            text = item.bill.title,
-                            style = LedgerType.rowTitle,
-                            color = colors.ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    amount = {
-                        AmountText(
-                            amount = item.bill.amount,
-                            kind = AmountKind.EXPENSE,
-                            money = money,
-                            style = LedgerType.amount,
-                        )
-                    },
-                )
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.inkMuted, modifier = Modifier.size(18.dp))
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_bill_${item.bill.id}")) {
-                    Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val resolvedDueDate = LedgerDatePickerUtils.resolveBillDisplayDate(
-                        rawDueDate = item.bill.dueDate,
-                        cycle = item.bill.billingCycle,
-                        isPaidThisCycle = item.isPaidThisCycle,
-                        language = language,
-                    )
+            LeaderLine(
+                modifier = Modifier.weight(1f),
+                leaderColor = colors.leader,
+                title = {
                     Text(
-                        text = "$resolvedDueDate · $cycleLabel · ${AppStrings.translateCategory(item.bill.category, language)}",
+                        text = if (language == "en") "Amount" else "Nominal",
                         style = LedgerType.rowMeta,
                         color = colors.inkMuted,
                     )
-                    if (item.isPaidThisCycle) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(LedgerSpace.xs),
-                        ) {
-                            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.green, modifier = Modifier.size(14.dp))
-                            Text(
-                                text = V3Strings.planBillPaidStatus(language),
-                                style = LedgerType.rowMeta,
-                                color = colors.green,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.width(LedgerSpace.sm))
-                if (item.isPaidThisCycle) {
-                    OutlinedButton(
-                        onClick = onPay,
-                        shape = LedgerShapes.button,
-                        border = BorderStroke(1.dp, colors.rule),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.card, contentColor = colors.ink),
-                        modifier = Modifier
-                            .heightIn(min = LedgerSpace.touchTarget)
-                            .testTag("plan_bill_pay_${item.bill.id}"),
-                    ) {
-                        Text(V3Strings.planBillPayAgain(language), style = LedgerType.rowMeta)
-                    }
-                } else {
-                    Button(
-                        onClick = onPay,
-                        shape = LedgerShapes.button,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                        modifier = Modifier
-                            .heightIn(min = LedgerSpace.touchTarget)
-                            .testTag("plan_bill_pay_${item.bill.id}"),
-                    ) {
-                        Text(V3Strings.planBillMarkPaid(language), style = LedgerType.rowTitle)
-                    }
-                }
+                },
+                amount = {
+                    AmountText(
+                        amount = item.bill.amount,
+                        kind = AmountKind.EXPENSE,
+                        money = money,
+                        style = LedgerType.amount,
+                    )
+                },
+            )
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Filled.Edit, contentDescription = AppStrings.edit(language), tint = colors.ink, modifier = Modifier.size(18.dp))
             }
+            IconButton(onClick = onDelete, modifier = Modifier.testTag("plan_delete_bill_${item.bill.id}")) {
+                Icon(LedgerIcons.DeleteOutline, contentDescription = AppStrings.delete(language), tint = colors.stamp, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        if (item.isPaidThisCycle) {
+            LedgerSecondaryButton(
+                text = V3Strings.planBillPayAgain(language),
+                onClick = onPay,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("plan_bill_pay_${item.bill.id}"),
+            )
+        } else {
+            LedgerPrimaryButton(
+                text = V3Strings.planBillMarkPaid(language),
+                onClick = onPay,
+                elevated = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("plan_bill_pay_${item.bill.id}"),
+            )
         }
     }
 }
+
+private data class PlanCardPalette(
+    val headerBg: Color,
+    val headerFg: Color,
+    val footerBg: Color,
+    val barColor: Color,
+    val stateLabel: String,
+)
 
 @Composable
 private fun PlanDataProgressBar(
     fraction: Float,
     fillColor: Color,
     trackColor: Color,
+    borderColor: Color,
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(trackColor),
+            .height(10.dp)
+            .clip(LedgerShapes.chip)
+            .background(trackColor)
+            .border(BorderStroke(LedgerStroke.rule, borderColor), LedgerShapes.chip),
     ) {
         if (fraction > 0f) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .height(6.dp)
+                    .height(10.dp)
                     .background(fillColor),
             )
         }

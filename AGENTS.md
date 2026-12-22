@@ -23,10 +23,10 @@ Before touching UI, read `DESIGN.md` (visual direction, palette, type, motion, v
 
 ## Visual rules
 
-1. Follow `DESIGN.md`: the ledger-book direction, the two-core plus one-accent palette, dotted leaders, tabular numerals, and the radius scale by role. No gradients, glow, or decorative blur. Glass is allowed on one element at most.
-2. Every text and non-text color pairing meets WCAG AA (4.5:1 text, 3:1 components). Compute it; do not eyeball it.
-3. Income and expense are told apart by sign and column position, not by color alone.
-4. No decorative emoji in headings, buttons, or badges. Icons must be relevant to the thing they mark.
+1. Follow `DESIGN.md`: cobalt-yellow-ink board direction (2dp ink borders, hard 4dp offset shadow on at most one primary element per screen, radius scale 12dp card / 6dp button & field / 4dp chip / 16dp sheet top), dotted leaders retained as Uangku's signature, and tabular numerals. No gradients, glow, or blur. Default Material You dynamic color to off.
+2. Color meanings are fixed: blue = action, yellow = attention (always ink text on yellow, never yellow text on light backgrounds), green = income, red = danger. Every text and non-text pairing meets WCAG AA (4.5:1 text, 3:1 components), verified by `LedgerColorsTest`.
+3. Income and expense are told apart by `+`/`−` sign and column position, not by color alone.
+4. No decorative emoji in headings, buttons, or badges. Icons must be relevant to the thing they mark. No logos, illustrations, text, points, or "kamu" copy from the visual reference site.
 5. Light and dark themes both ship and both get checked.
 
 ## Layout and mobile

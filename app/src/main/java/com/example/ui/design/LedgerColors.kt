@@ -11,84 +11,121 @@ import androidx.compose.ui.graphics.toArgb
 import kotlin.math.pow
 
 /**
- * Token warna Uangku 3.0 (arah "buku kas", lihat DESIGN.md).
+ * Token warna Uangku 3.0 (tema kobalt-kuning-tinta, lihat DESIGN.md).
  *
- * Dua inti (kertas dan tinta) ditambah satu hijau rupiah, dan satu aksen merah cap
- * yang hanya muncul untuk peringatan. Pasangan teks dan latar diperiksa di LedgerColorsTest.
+ * Makna warna tetap: biru = aksi, kuning = butuh perhatian (selalu teks tinta/gelap),
+ * hijau = pemasukan, merah = bahaya/lewat batas. Seluruh pasangan diperiksa di LedgerColorsTest.
  */
 @Immutable
 data class LedgerColors(
     val isDark: Boolean,
     /** Latar layar. */
     val paper: Color,
-    /** Kartu dan lembar, satu tingkat di atas kertas. */
+    /** Permukaan kartu. */
     val card: Color,
-    /** Permukaan yang ditekan atau terpilih, satu tingkat di atas kartu. */
+    /** Permukaan saat ditekan. */
     val cardPressed: Color,
-    /** Teks utama dan nominal pengeluaran. */
+    /** Teks utama, garis tepi 2dp, bayangan padat, pita gelap, nominal keluar. */
     val ink: Color,
     /** Keterangan, jam, nama rekening. */
     val inkMuted: Color,
-    /** Hijau rupiah: pemasukan dan tindakan utama. */
+    /** Biru kobalt: aksi utama, tombol utama, tab aktif. */
+    val cobalt: Color,
+    val onCobalt: Color,
+    /** Biru lembut: blok Pindah, kaki catatan normal. */
+    val cobaltSoft: Color,
+    /** Pita kepala biru kobalt (tetap kobalt di mode terang maupun gelap). */
+    val headerBg: Color,
+    val onHeaderBg: Color,
+    /** Kuning sorotan: "Perlu dicek", hampir lewat anggaran. Selalu teks tinta/gelap. */
+    val yellow: Color,
+    val onYellow: Color,
+    val yellowSoft: Color,
+    /** Hijau: pemasukan (dipertahankan pada nama green untuk kompatibilitas layar Tahap 2-4). */
     val green: Color,
     val onGreen: Color,
-    /** Latar penanda terpilih (indikator navigasi). */
     val greenContainer: Color,
     val onGreenContainer: Color,
-    /** Merah cap: hanya untuk peringatan, lewat batas, hapus, gagal. */
+    /** Merah: lewat batas, jatuh tempo, hapus, gagal. */
     val stamp: Color,
     val onStamp: Color,
     val stampContainer: Color,
     val onStampContainer: Color,
-    /** Titik pemisah antara uraian dan nominal. Non-teks, minimal 3:1 terhadap kertas. */
+    /** Titik pemisah antara uraian dan nominal. Non-teks, minimal 3:1. */
     val leader: Color,
-    /** Garis tipis antarbaris. Dekoratif. */
+    /** Garis hias tipis dekoratif (bukan batas tombol atau kolom isian). */
     val rule: Color,
-)
+) {
+    /** Alias semantik baru untuk pemasukan. */
+    val income: Color get() = green
+    val onIncome: Color get() = onGreen
+    val incomeSoft: Color get() = greenContainer
+
+    /** Alias semantik baru untuk bahaya/peringatan merah. */
+    val red: Color get() = stamp
+    val onRed: Color get() = onStamp
+    val redSoft: Color get() = stampContainer
+}
 
 val LightLedgerColors = LedgerColors(
     isDark = false,
-    paper = Color(0xFFF4F0E6),
-    card = Color(0xFFFBF8F1),
-    cardPressed = Color(0xFFEFEADD),
-    ink = Color(0xFF1B2420),
-    inkMuted = Color(0xFF505B54),
-    green = Color(0xFF156A46),
+    paper = Color(0xFFF5F4EF),
+    card = Color(0xFFFFFFFF),
+    cardPressed = Color(0xFFEAE8DF),
+    ink = Color(0xFF12182B),
+    inkMuted = Color(0xFF474E63),
+    cobalt = Color(0xFF2438A6),
+    onCobalt = Color(0xFFFFFFFF),
+    cobaltSoft = Color(0xFFE4E8F8),
+    headerBg = Color(0xFF2438A6),
+    onHeaderBg = Color(0xFFFFFFFF),
+    yellow = Color(0xFFF4B81E),
+    onYellow = Color(0xFF12182B),
+    yellowSoft = Color(0xFFFCEFC4),
+    green = Color(0xFF166534),
     onGreen = Color(0xFFFFFFFF),
-    greenContainer = Color(0xFFD8EFE3),
-    onGreenContainer = Color(0xFF0B3824),
-    stamp = Color(0xFFA83226),
+    greenContainer = Color(0xFFDDF1E5),
+    onGreenContainer = Color(0xFF12182B),
+    stamp = Color(0xFFB42318),
     onStamp = Color(0xFFFFFFFF),
-    stampContainer = Color(0xFFF6DDD8),
-    onStampContainer = Color(0xFF4A120B),
-    leader = Color(0xFF7A857E),
-    rule = Color(0xFFD8D2C2),
+    stampContainer = Color(0xFFFBDADA),
+    onStampContainer = Color(0xFF12182B),
+    leader = Color(0xFF747B8F),
+    rule = Color(0xFFD6D4CB),
 )
 
 val DarkLedgerColors = LedgerColors(
     isDark = true,
-    paper = Color(0xFF101613),
-    card = Color(0xFF18201C),
-    cardPressed = Color(0xFF1D2621),
-    ink = Color(0xFFECE8DC),
-    inkMuted = Color(0xFFA5AEA7),
-    green = Color(0xFF56C292),
-    onGreen = Color(0xFF0B1F16),
-    greenContainer = Color(0xFF1A3A2B),
-    onGreenContainer = Color(0xFFBCEAD3),
-    stamp = Color(0xFFF0907E),
-    onStamp = Color(0xFF0B1F16),
-    stampContainer = Color(0xFF3A1D18),
-    onStampContainer = Color(0xFFF8D4CC),
-    leader = Color(0xFF6F7A73),
-    rule = Color(0xFF2A332E),
+    paper = Color(0xFF0F1424),
+    card = Color(0xFF181F33),
+    cardPressed = Color(0xFF202942),
+    ink = Color(0xFFF3F2EC),
+    inkMuted = Color(0xFFB4BACB),
+    cobalt = Color(0xFF9DADF5),
+    onCobalt = Color(0xFF0F1424),
+    cobaltSoft = Color(0xFF1E2952),
+    headerBg = Color(0xFF2438A6),
+    onHeaderBg = Color(0xFFF3F2EC),
+    yellow = Color(0xFFF4B81E),
+    onYellow = Color(0xFF0F1424),
+    yellowSoft = Color(0xFF3B2E0D),
+    green = Color(0xFF6FD08C),
+    onGreen = Color(0xFF0F1424),
+    greenContainer = Color(0xFF153423),
+    onGreenContainer = Color(0xFFF3F2EC),
+    stamp = Color(0xFFFF9C94),
+    onStamp = Color(0xFF0F1424),
+    stampContainer = Color(0xFF401C1D),
+    onStampContainer = Color(0xFFF3F2EC),
+    leader = Color(0xFF767E9C),
+    rule = Color(0xFF2B3450),
 )
 
 val LocalLedgerColors = staticCompositionLocalOf { LightLedgerColors }
 
 /**
- * Membangun palet buku kas dari skema warna dinamis sistem (Android 12+) sambil menjaga
- * keterbacaan WCAG AA dan mempertahankan merah cap untuk peringatan.
+ * Membangun palet dari skema warna dinamis sistem (Android 12+, bawaan mati)
+ * sambil menjaga keterbacaan WCAG AA dan mempertahankan arti warna kuning/hijau/merah.
  */
 fun dynamicLedgerColors(darkTheme: Boolean, scheme: ColorScheme): LedgerColors {
     val base = if (darkTheme) DarkLedgerColors else LightLedgerColors
@@ -121,27 +158,44 @@ fun dynamicLedgerColors(darkTheme: Boolean, scheme: ColorScheme): LedgerColors {
         minRatio = 4.5,
         pullToward = ink,
     )
+    val cobalt = ensureContrast(
+        candidate = scheme.primary.takeIfSpecified(base.cobalt),
+        surfaces = surfaces,
+        minRatio = 4.5,
+        pullToward = if (darkTheme) Color.White else Color.Black,
+    )
+    val onCobalt = pickHighContrastOn(
+        preferred = scheme.onPrimary.takeIfSpecified(base.onCobalt),
+        bg = cobalt,
+        darkOption = Color(0xFF0F1424),
+        lightOption = Color.White,
+    )
+    val cobaltSoft = tuneContainer(
+        candidate = scheme.primaryContainer.takeIfSpecified(base.cobaltSoft),
+        ink = ink,
+        accent = cobalt,
+        anchor = card,
+    )
     val green = ensureContrast(
-        candidate = scheme.primary.takeIfSpecified(base.green),
+        candidate = base.green,
         surfaces = surfaces,
         minRatio = 4.5,
         pullToward = if (darkTheme) Color.White else Color.Black,
     )
     val onGreen = pickHighContrastOn(
-        preferred = scheme.onPrimary.takeIfSpecified(base.onGreen),
+        preferred = base.onGreen,
         bg = green,
-        darkOption = Color(0xFF0B1F16),
+        darkOption = Color(0xFF0F1424),
         lightOption = Color.White,
     )
-    val rawContainer = scheme.primaryContainer.takeIfSpecified(base.greenContainer)
     val greenContainer = tuneContainer(
-        candidate = rawContainer,
+        candidate = base.greenContainer,
         ink = ink,
         accent = green,
         anchor = card,
     )
     val onGreenContainer = ensureContrast(
-        candidate = scheme.onPrimaryContainer.takeIfSpecified(base.onGreenContainer),
+        candidate = base.onGreenContainer,
         surfaces = listOf(greenContainer),
         minRatio = 4.5,
         pullToward = ink,
@@ -151,6 +205,12 @@ fun dynamicLedgerColors(darkTheme: Boolean, scheme: ColorScheme): LedgerColors {
         surfaces = surfaces,
         minRatio = 4.5,
         pullToward = if (darkTheme) Color.White else Color.Black,
+    )
+    val onStamp = pickHighContrastOn(
+        preferred = base.onStamp,
+        bg = stamp,
+        darkOption = Color(0xFF0F1424),
+        lightOption = Color.White,
     )
     val leader = ensureContrast(
         candidate = scheme.outline.takeIfSpecified(base.leader),
@@ -167,12 +227,20 @@ fun dynamicLedgerColors(darkTheme: Boolean, scheme: ColorScheme): LedgerColors {
         cardPressed = cardPressed,
         ink = ink,
         inkMuted = inkMuted,
+        cobalt = cobalt,
+        onCobalt = onCobalt,
+        cobaltSoft = cobaltSoft,
+        headerBg = base.headerBg,
+        onHeaderBg = base.onHeaderBg,
+        yellow = base.yellow,
+        onYellow = base.onYellow,
+        yellowSoft = base.yellowSoft,
         green = green,
         onGreen = onGreen,
         greenContainer = greenContainer,
         onGreenContainer = onGreenContainer,
         stamp = stamp,
-        onStamp = base.onStamp,
+        onStamp = onStamp,
         stampContainer = base.stampContainer,
         onStampContainer = base.onStampContainer,
         leader = leader,

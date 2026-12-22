@@ -5,18 +5,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Radius menurut peran (R-11): yang bisa disentuh dan melayang lebih bulat,
- * yang berupa catatan lebih tegas. Baris Buku sengaja tanpa sudut.
+ * Skala radius tema kobalt-kuning-tinta (DESIGN.md):
+ * kartu 12dp, tombol dan kolom 6dp, chip 4dp, lembar bawah 16dp di atas.
+ * Baris Buku tetap datar (0dp).
  */
 object LedgerRadius {
-    val chip: Dp = 8.dp
-    val field: Dp = 12.dp
-    val card: Dp = 16.dp
-    val button: Dp = 16.dp
-    val sheet: Dp = 28.dp
+    val chip: Dp = 4.dp
+    val field: Dp = 6.dp
+    val button: Dp = 6.dp
+    val card: Dp = 12.dp
+    val sheet: Dp = 16.dp
 
-    /** Radius dalam = max(4, luar - padding), supaya sudut sejajar (aturan konsentris). */
-    fun inner(outer: Dp, padding: Dp): Dp = maxOf(4.dp, outer - padding)
+    /** Radius dalam = max(2, luar - padding), supaya sudut tetap sejajar. */
+    fun inner(outer: Dp, padding: Dp): Dp = maxOf(2.dp, outer - padding)
 }
 
 object LedgerShapes {
@@ -27,7 +28,15 @@ object LedgerShapes {
     val sheet = RoundedCornerShape(topStart = LedgerRadius.sheet, topEnd = LedgerRadius.sheet)
 }
 
-/** Skala jarak. Dipakai berselang-seling, tidak satu nilai untuk semua (R-05). */
+/** Ketebalan garis tepi dan geseran bayangan padat tanpa blur. */
+object LedgerStroke {
+    val rule: Dp = 1.dp
+    val border: Dp = 2.dp
+    val shadowOffset: Dp = 4.dp
+    val shadowPressedOffset: Dp = 2.dp
+}
+
+/** Skala jarak. */
 object LedgerSpace {
     val hairline = 2.dp
     val xs = 4.dp

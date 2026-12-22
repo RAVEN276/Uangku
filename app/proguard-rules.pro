@@ -18,20 +18,11 @@
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
-# Keep Room database, DAOs, and entity constructors intact for reflection
--keep class * extends androidx.room.RoomDatabase { *; }
--keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao interface * { *; }
--keep class com.example.data.model.** { *; }
+# Room, Biometric, and ML Kit already ship official consumer ProGuard rules
+# (merged automatically into build/outputs/mapping/release/configuration.txt).
 
-# Keep Android service referenced by manifest
--keep class com.example.service.MyNotificationListenerService { *; }
+# Keep service entry point referenced by AndroidManifest.xml
+-keep class com.example.service.MyNotificationListenerService { <init>(); }
 
-# Keep ML Kit bundled text recognition classes
--keep class com.google.mlkit.vision.text.** { *; }
--keep class com.google.mlkit.vision.common.** { *; }
+# Suppress optional GMS warnings for offline-first builds
 -dontwarn com.google.android.gms.**
-
-# Keep BiometricPrompt callbacks and classes
--keep class androidx.biometric.** { *; }
-

@@ -78,6 +78,7 @@ class SettingsScreenTest {
         onBackupJson: () -> Unit = {},
         onPickRestoreJson: () -> Unit = {},
         onToggleDarkTheme: (Boolean) -> Unit = {},
+        hasPostNotificationPermission: Boolean = true,
     ) {
         rule.setContent {
             val base = LocalDensity.current
@@ -126,6 +127,7 @@ class SettingsScreenTest {
                         onExportPdf = onExportPdf,
                         onToggleDarkTheme = onToggleDarkTheme,
                         onToggleDynamicColor = {},
+                        hasPostNotificationPermission = hasPostNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -289,5 +291,17 @@ class SettingsScreenTest {
         render(isPinEnabled = true)
         rule.onNodeWithTag("biometric_switch").assertIsEnabled()
         rule.onNodeWithTag("settings_lock_now_row").assertHasClickAction()
+    }
+
+    @Test
+    fun notificationTogglesAndDeniedPermissionGuidanceRender() {
+        render(hasPostNotificationPermission = false)
+        rule.onNodeWithTag("settings_lazy_list").performScrollToNode(hasTestTag("auto_record_notif_switch"))
+        rule.onNodeWithTag("auto_record_notif_switch").assertExists()
+        rule.onNodeWithTag("settings_lazy_list").performScrollToNode(hasTestTag("review_notif_switch"))
+        rule.onNodeWithTag("review_notif_switch").assertExists()
+        rule.onNodeWithTag("settings_lazy_list").performScrollToNode(hasTestTag("settings_post_notif_permission_row"))
+        rule.onNodeWithTag("settings_post_notif_permission_row").assertHasClickAction()
+        rule.onNodeWithText("Pencatatan otomatis tetap berjalan", substring = true).assertExists()
     }
 }

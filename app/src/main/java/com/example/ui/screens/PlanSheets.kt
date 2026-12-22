@@ -56,6 +56,7 @@ import com.example.ui.design.LedgerDatePickerField
 import com.example.ui.design.LedgerDatePickerUtils
 import com.example.ui.design.LedgerShapes
 import com.example.ui.design.LedgerSpace
+import com.example.ui.design.LedgerStroke
 import com.example.ui.design.LedgerType
 import com.example.ui.util.AppStrings
 import com.example.ui.util.V3Strings
@@ -64,23 +65,37 @@ import kotlin.math.roundToLong
 @Composable
 private fun planFieldColors() = Ledger.colors.let { colors ->
     OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = colors.green,
-        unfocusedBorderColor = colors.rule,
-        focusedLabelColor = colors.green,
+        focusedContainerColor = colors.card,
+        unfocusedContainerColor = colors.card,
+        focusedBorderColor = colors.cobalt,
+        unfocusedBorderColor = colors.ink,
+        focusedLabelColor = colors.cobalt,
         unfocusedLabelColor = colors.inkMuted,
         focusedTextColor = colors.ink,
         unfocusedTextColor = colors.ink,
-        cursorColor = colors.green,
+        cursorColor = colors.cobalt,
     )
 }
 
 @Composable
 private fun planChipColors() = Ledger.colors.let { colors ->
     FilterChipDefaults.filterChipColors(
-        containerColor = colors.paper,
+        containerColor = colors.card,
         labelColor = colors.ink,
-        selectedContainerColor = colors.greenContainer,
-        selectedLabelColor = colors.onGreenContainer,
+        selectedContainerColor = colors.cobaltSoft,
+        selectedLabelColor = colors.ink,
+    )
+}
+
+@Composable
+private fun planChipBorder(selected: Boolean) = Ledger.colors.let { colors ->
+    FilterChipDefaults.filterChipBorder(
+        enabled = true,
+        selected = selected,
+        borderColor = colors.ink,
+        selectedBorderColor = colors.ink,
+        borderWidth = LedgerStroke.border,
+        selectedBorderWidth = LedgerStroke.border,
     )
 }
 
@@ -166,6 +181,7 @@ internal fun BudgetEditSheet(
                         label = { Text(label, style = LedgerType.rowMeta) },
                         shape = LedgerShapes.chip,
                         colors = planChipColors(),
+                        border = planChipBorder(category == cat),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     )
                 }
@@ -218,7 +234,7 @@ internal fun BudgetEditSheet(
                     onClick = { if (amountIdr > 0.0) onSave(category, amountIdr, threshold) },
                     enabled = amountIdr > 0.0,
                     shape = LedgerShapes.button,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt, contentColor = colors.onCobalt),
                     modifier = Modifier
                         .heightIn(min = LedgerSpace.touchTarget)
                         .testTag("plan_budget_save_button"),
@@ -370,6 +386,7 @@ internal fun SavingGoalEditSheet(
                         label = { Text(AppStrings.translateCategory(cat, language), style = LedgerType.rowMeta) },
                         shape = LedgerShapes.chip,
                         colors = planChipColors(),
+                        border = planChipBorder(category == cat),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     )
                 }
@@ -387,6 +404,7 @@ internal fun SavingGoalEditSheet(
                         label = { Text(V3Strings.planGoalAccountOptionNew(language), style = LedgerType.rowMeta) },
                         shape = LedgerShapes.chip,
                         colors = planChipColors(),
+                        border = planChipBorder(selectedAccountId == null),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     )
                     accounts.forEach { acc ->
@@ -396,6 +414,7 @@ internal fun SavingGoalEditSheet(
                             label = { Text(acc.name, style = LedgerType.rowMeta) },
                             shape = LedgerShapes.chip,
                             colors = planChipColors(),
+                            border = planChipBorder(selectedAccountId == acc.id),
                             modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                         )
                     }
@@ -450,7 +469,7 @@ internal fun SavingGoalEditSheet(
                     },
                     enabled = canSave,
                     shape = LedgerShapes.button,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt, contentColor = colors.onCobalt),
                     modifier = Modifier
                         .heightIn(min = LedgerSpace.touchTarget)
                         .testTag("plan_goal_save_button"),
@@ -533,6 +552,7 @@ internal fun GoalTransferSheet(
                             },
                             shape = LedgerShapes.chip,
                             colors = planChipColors(),
+                            border = planChipBorder(counterpartId == acc.id),
                             modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                         )
                     }
@@ -575,7 +595,7 @@ internal fun GoalTransferSheet(
                     onClick = { if (selectedOther != null && amountIdr > 0.0) onSubmit(selectedOther, amountIdr) },
                     enabled = canSubmit,
                     shape = LedgerShapes.button,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt, contentColor = colors.onCobalt),
                     modifier = Modifier
                         .heightIn(min = LedgerSpace.touchTarget)
                         .testTag("plan_goal_transfer_submit_button"),
@@ -714,6 +734,7 @@ internal fun RecurringBillEditSheet(
                         label = { Text(label, style = LedgerType.rowMeta) },
                         shape = LedgerShapes.chip,
                         colors = planChipColors(),
+                        border = planChipBorder(cycle == c),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     )
                 }
@@ -731,6 +752,7 @@ internal fun RecurringBillEditSheet(
                         label = { Text(AppStrings.translateCategory(cat, language), style = LedgerType.rowMeta) },
                         shape = LedgerShapes.chip,
                         colors = planChipColors(),
+                        border = planChipBorder(category == cat),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     )
                 }
@@ -774,7 +796,7 @@ internal fun RecurringBillEditSheet(
                     },
                     enabled = canSave,
                     shape = LedgerShapes.button,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt, contentColor = colors.onCobalt),
                     modifier = Modifier
                         .heightIn(min = LedgerSpace.touchTarget)
                         .testTag("plan_bill_save_button"),
@@ -824,7 +846,7 @@ internal fun BillPayAccountSheet(
             Surface(
                 shape = LedgerShapes.field,
                 color = colors.paper,
-                border = BorderStroke(1.dp, colors.rule),
+                border = BorderStroke(LedgerStroke.border, colors.ink),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -857,6 +879,7 @@ internal fun BillPayAccountSheet(
                         label = { Text("${acc.name} (${money.magnitude(bal)})", style = LedgerType.rowMeta) },
                         shape = LedgerShapes.chip,
                         colors = planChipColors(),
+                        border = planChipBorder(selectedAccountId == acc.id),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     )
                 }
@@ -878,7 +901,7 @@ internal fun BillPayAccountSheet(
                     onClick = { selectedAccountId?.let(onConfirm) },
                     enabled = selectedAccountId != null,
                     shape = LedgerShapes.button,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt, contentColor = colors.onCobalt),
                     modifier = Modifier
                         .heightIn(min = LedgerSpace.touchTarget)
                         .testTag("plan_bill_confirm_pay_button"),

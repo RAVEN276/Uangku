@@ -60,6 +60,8 @@ class FullBackupCodecTest {
                 selectedCurrency = "USD",
                 usdToIdrRate = 16_250.0,
                 bankNotificationEnabled = true,
+                autoRecordNotificationEnabled = false,
+                reviewNotificationEnabled = true,
                 mutedPackages = setOf("com.ovo.android", "com.bca"),
                 goalAccountLinks = mapOf(3 to 2),
                 goalTargetMillis = mapOf(3 to 1_828_000_000_000L),
@@ -99,6 +101,8 @@ class FullBackupCodecTest {
         assertEquals("USD", settings.selectedCurrency)
         assertEquals(16_250.0, settings.usdToIdrRate!!, 0.01)
         assertEquals(true, settings.bankNotificationEnabled)
+        assertEquals(false, settings.autoRecordNotificationEnabled)
+        assertEquals(true, settings.reviewNotificationEnabled)
         assertEquals(setOf("com.bca", "com.ovo.android"), settings.mutedPackages)
         assertEquals(mapOf(3 to 2), settings.goalAccountLinks)
         assertEquals(mapOf(3 to 1_828_000_000_000L), settings.goalTargetMillis)

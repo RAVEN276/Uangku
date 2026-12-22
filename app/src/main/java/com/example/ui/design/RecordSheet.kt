@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -117,7 +115,7 @@ fun RecordSheet(
                     OutlinedButton(
                         onClick = { onScanReceipt(fromId) },
                         shape = LedgerShapes.button,
-                        border = BorderStroke(1.dp, colors.rule),
+                        border = BorderStroke(LedgerStroke.border, colors.ink),
                         modifier = Modifier
                             .heightIn(min = LedgerSpace.touchTarget)
                             .testTag("record_scan_receipt_btn"),
@@ -151,10 +149,12 @@ fun RecordSheet(
                         },
                         shape = SegmentedButtonDefaults.itemShape(index, kinds.size),
                         colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = colors.greenContainer,
-                            activeContentColor = colors.onGreenContainer,
+                            activeContainerColor = colors.cobaltSoft,
+                            activeContentColor = colors.ink,
+                            activeBorderColor = colors.ink,
                             inactiveContainerColor = colors.card,
                             inactiveContentColor = colors.ink,
+                            inactiveBorderColor = colors.ink,
                         ),
                         modifier = Modifier.heightIn(min = LedgerSpace.touchTarget),
                     ) { Text(V3Strings.kindLabel(language, option)) }
@@ -201,8 +201,16 @@ fun RecordSheet(
                             label = { Text(option) },
                             shape = LedgerShapes.chip,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.greenContainer,
-                                selectedLabelColor = colors.onGreenContainer,
+                                selectedContainerColor = colors.cobaltSoft,
+                                selectedLabelColor = colors.ink,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = category == option,
+                                borderColor = colors.ink,
+                                selectedBorderColor = colors.ink,
+                                borderWidth = LedgerStroke.border,
+                                selectedBorderWidth = LedgerStroke.border,
                             ),
                         )
                     }
@@ -257,7 +265,8 @@ fun RecordSheet(
             }
 
             Spacer(Modifier.height(LedgerSpace.xs))
-            Button(
+            LedgerPrimaryButton(
+                text = if (editing != null) V3Strings.saveChanges(language) else V3Strings.recordSave(language),
                 onClick = {
                     val draft = RecordDraft(
                         kind = kind,
@@ -274,12 +283,9 @@ fun RecordSheet(
                     val found = draft.problem(usable.size)
                     if (found == null) onSave(draft) else problem = found
                 },
-                shape = LedgerShapes.button,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.green, contentColor = colors.onGreen),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = LedgerSpace.touchTarget),
-            ) { Text(if (editing != null) V3Strings.saveChanges(language) else V3Strings.recordSave(language), style = LedgerType.rowTitle) }
+                elevated = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (onDelete != null) {
                 TextButton(
                     onClick = onDelete,
@@ -315,8 +321,16 @@ private fun AccountChips(
                 label = { Text(account.name) },
                 shape = LedgerShapes.chip,
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.greenContainer,
-                    selectedLabelColor = colors.onGreenContainer,
+                    selectedContainerColor = colors.cobaltSoft,
+                    selectedLabelColor = colors.ink,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedId == account.id,
+                    borderColor = colors.ink,
+                    selectedBorderColor = colors.ink,
+                    borderWidth = LedgerStroke.border,
+                    selectedBorderWidth = LedgerStroke.border,
                 ),
             )
         }

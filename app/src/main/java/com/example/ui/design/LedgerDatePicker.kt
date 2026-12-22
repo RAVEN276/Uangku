@@ -233,7 +233,7 @@ fun LedgerDatePickerField(
         Surface(
             shape = LedgerShapes.field,
             color = colors.paper,
-            border = BorderStroke(1.dp, colors.rule),
+            border = BorderStroke(LedgerStroke.border, colors.ink),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = LedgerSpace.rowMinHeight)
@@ -283,7 +283,7 @@ fun LedgerDatePickerField(
                 Icon(
                     imageVector = LedgerIcons.CalendarMonth,
                     contentDescription = V3Strings.datePickAction(language),
-                    tint = colors.green,
+                    tint = colors.cobalt,
                 )
             }
         }
@@ -292,7 +292,7 @@ fun LedgerDatePickerField(
             Surface(
                 shape = LedgerShapes.field,
                 color = colors.paper,
-                border = BorderStroke(1.dp, colors.rule),
+                border = BorderStroke(LedgerStroke.border, colors.ink),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = LedgerSpace.touchTarget),
@@ -339,11 +339,11 @@ fun LedgerDatePickerField(
                             }
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.onGreen,
-                            checkedTrackColor = colors.green,
-                            uncheckedThumbColor = colors.inkMuted,
+                            checkedThumbColor = colors.onCobalt,
+                            checkedTrackColor = colors.cobalt,
+                            uncheckedThumbColor = colors.ink,
                             uncheckedTrackColor = colors.card,
-                            uncheckedBorderColor = colors.rule,
+                            uncheckedBorderColor = colors.ink,
                         ),
                         modifier = Modifier
                             .heightIn(min = LedgerSpace.touchTarget)
@@ -371,7 +371,7 @@ fun LedgerDatePickerField(
                         .heightIn(min = LedgerSpace.touchTarget)
                         .testTag("${fieldTag}_confirm"),
                 ) {
-                    Text(V3Strings.dateConfirmAction(language), color = colors.green)
+                    Text(V3Strings.dateConfirmAction(language), color = colors.cobalt)
                 }
             },
             dismissButton = {
@@ -395,14 +395,14 @@ fun LedgerDatePickerField(
                     subheadContentColor = colors.inkMuted,
                     navigationContentColor = colors.ink,
                     yearContentColor = colors.ink,
-                    currentYearContentColor = colors.green,
-                    selectedYearContainerColor = colors.green,
-                    selectedYearContentColor = colors.onGreen,
+                    currentYearContentColor = colors.cobalt,
+                    selectedYearContainerColor = colors.cobalt,
+                    selectedYearContentColor = colors.onCobalt,
                     dayContentColor = colors.ink,
-                    selectedDayContainerColor = colors.green,
-                    selectedDayContentColor = colors.onGreen,
-                    todayDateBorderColor = colors.green,
-                    todayContentColor = colors.green,
+                    selectedDayContainerColor = colors.cobalt,
+                    selectedDayContentColor = colors.onCobalt,
+                    todayDateBorderColor = colors.cobalt,
+                    todayContentColor = colors.cobalt,
                 ),
             )
         }

@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -169,6 +170,7 @@ fun ReceiptScannerDialog(
         containerColor = colors.card,
         contentColor = colors.ink,
         shape = LedgerShapes.sheet,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.ink) },
     ) {
         ReceiptScannerSheetContent(
             language = language,
