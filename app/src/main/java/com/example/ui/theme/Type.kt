@@ -16,8 +16,9 @@ import com.example.R
 //   yang diunggah pemilik. Default file adalah bobot 100 (Thin), sehingga FontVariation
 //   wajib disetel ke bobot 700/800/900 pada API 26+. Pada API 24-25 (sebelum dukungan font
 //   variabel Android), plus_jakarta_sans.ttf dipakai sebagai cadangan agar tidak tampil tipis.
-// - atkinson_hyperlegible_next.ttf (v2.001 Regular) memiliki fitur OpenType "tnum" di tabel
-//   GSUB untuk isi, label, tombol, dan angka tabular di daftar.
+// - atkinson_hyperlegible_next.ttf adalah font variabel resmi Atkinson Hyperlegible Next v2.001
+//   (axis wght 200..800, default 400 Regular) dari google/fonts dengan fitur OpenType "tnum"
+//   di tabel GSUB untuk isi, label, tombol, dan angka tabular di daftar.
 // - Catatan: big_shoulders.ttf belum memiliki fitur "tnum" di tabel GSUB.
 @OptIn(ExperimentalTextApi::class)
 val DisplayFontFamily: FontFamily = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -53,11 +54,52 @@ val DisplayFontFamily: FontFamily = if (Build.VERSION.SDK_INT >= Build.VERSION_C
     )
 }
 
-val BodyFontFamily = FontFamily(
-    Font(resId = R.font.atkinson_hyperlegible_next, weight = FontWeight.Normal)
-)
+@OptIn(ExperimentalTextApi::class)
+val BodyFontFamily: FontFamily = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    FontFamily(
+        Font(
+            resId = R.font.atkinson_hyperlegible_next,
+            weight = FontWeight.Normal,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.Normal.weight),
+            ),
+        ),
+        Font(
+            resId = R.font.atkinson_hyperlegible_next,
+            weight = FontWeight.Medium,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.Medium.weight),
+            ),
+        ),
+        Font(
+            resId = R.font.atkinson_hyperlegible_next,
+            weight = FontWeight.SemiBold,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.SemiBold.weight),
+            ),
+        ),
+        Font(
+            resId = R.font.atkinson_hyperlegible_next,
+            weight = FontWeight.Bold,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.Bold.weight),
+            ),
+        ),
+        Font(
+            resId = R.font.atkinson_hyperlegible_next,
+            weight = FontWeight.ExtraBold,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(FontWeight.ExtraBold.weight),
+            ),
+        ),
+    )
+} else {
+    FontFamily(
+        Font(resId = R.font.atkinson_hyperlegible_next, weight = FontWeight.Normal),
+    )
+}
 
-// Atkinson Hyperlegible Next v2.001 sudah mendukung OpenType "tnum" (GSUB).
+// Atkinson Hyperlegible Next v2.001 (variable) sudah mendukung OpenType "tnum" (GSUB).
 val TabularFontFamily = BodyFontFamily
 
 // Backwards-compatible alias for any callers referencing GoogleSansFontFamily

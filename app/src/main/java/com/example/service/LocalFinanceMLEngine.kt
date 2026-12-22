@@ -247,15 +247,16 @@ object LocalFinanceMLEngine {
         val reductionExplanation = if (isEnglish) {
             val translatedCat = com.example.ui.util.AppStrings.translateCategory(categoryToReduce, "en")
             if (categoryToReducePercent > 35.0) {
-                "Spending is heavily concentrated in **$translatedCat** (${String.format("%.1f", categoryToReducePercent)}%). Consider capping this category to preserve your monthly savings."
+                "Spending is heavily concentrated in **$translatedCat** (${String.format(Locale.US, "%.1f", categoryToReducePercent)}%). Consider capping this category to preserve your monthly savings."
             } else {
-                "Well balanced. Spending in **$translatedCat** (${String.format("%.1f", categoryToReducePercent)}%) is within a healthy proportion."
+                "Well balanced. Spending in **$translatedCat** (${String.format(Locale.US, "%.1f", categoryToReducePercent)}%) is within a healthy proportion."
             }
         } else {
+            val idLocale = Locale.forLanguageTag("id-ID")
             if (categoryToReducePercent > 35.0) {
-                "Pengeluaran terkonsentrasi pada **$categoryToReduce** (${String.format("%.1f", categoryToReducePercent)}%). Disarankan memberi batas anggaran pada kategori ini untuk menjaga tabungan bulanan."
+                "Pengeluaran terkonsentrasi pada **$categoryToReduce** (${String.format(idLocale, "%.1f", categoryToReducePercent)}%). Disarankan memberi batas anggaran pada kategori ini untuk menjaga tabungan bulanan."
             } else {
-                "Terkendali dengan baik. Alokasi di kategori **$categoryToReduce** (${String.format("%.1f", categoryToReducePercent)}%) berada dalam ambang batas wajar."
+                "Terkendali dengan baik. Alokasi di kategori **$categoryToReduce** (${String.format(idLocale, "%.1f", categoryToReducePercent)}%) berada dalam ambang batas wajar."
             }
         }
 
@@ -291,7 +292,7 @@ object LocalFinanceMLEngine {
 
             val topCatEn = com.example.ui.util.AppStrings.translateCategory(topCat, "en")
             if (topCatPct > 40.0) {
-                recs.add("High Category Concentration: **$topCatEn** accounts for **${String.format("%.1f", topCatPct)}%** of total spending. Setting a category limit is recommended.")
+                recs.add("High Category Concentration: **$topCatEn** accounts for **${String.format(Locale.US, "%.1f", topCatPct)}%** of total spending. Setting a category limit is recommended.")
             } else {
                 recs.add("Healthy Allocation: Spending is evenly distributed across multiple categories.")
             }
@@ -322,7 +323,7 @@ object LocalFinanceMLEngine {
             }
 
             if (topCatPct > 40.0) {
-                recs.add("Konsentrasi Pengeluaran: Kategori **$topCat** menyerap **${String.format("%.1f", topCatPct)}%** dari seluruh belanja Anda. Sebaiknya pasang batas anggaran pada kategori ini.")
+                recs.add("Konsentrasi Pengeluaran: Kategori **$topCat** menyerap **${String.format(Locale.forLanguageTag("id-ID"), "%.1f", topCatPct)}%** dari seluruh belanja Anda. Sebaiknya pasang batas anggaran pada kategori ini.")
             } else {
                 recs.add("Distribusi Anggaran Baik: Pengeluaran terdistribusi secara seimbang tanpa dominasi tunggal.")
             }
@@ -344,7 +345,7 @@ object LocalFinanceMLEngine {
             reportBuilder.append("Overview of your current monthly spending and projections:\n\n")
             reportBuilder.append("- **Total Spending**: **${rp.format(totalExp)}**\n")
             reportBuilder.append("- **Average per Transaction**: **${rp.format(avgExp)}**\n")
-            reportBuilder.append("- **Top Category**: **${com.example.ui.util.AppStrings.translateCategory(topCat, "en")}** (${String.format("%.1f", topCatPct)}% of total)\n")
+            reportBuilder.append("- **Top Category**: **${com.example.ui.util.AppStrings.translateCategory(topCat, "en")}** (${String.format(Locale.US, "%.1f", topCatPct)}% of total)\n")
             reportBuilder.append("- **Daily Spending Rate**: **${rp.format(calculatedDailyBurn)}** / day\n")
             reportBuilder.append("- **Projected Spend Remaining**: **${rp.format(projectedSpendRemaining)}** for next $remainingDays days\n")
             reportBuilder.append("- **Estimated End-of-Month Balance**: **${rp.format(estimatedBalanceEnd)}**\n\n")
@@ -381,7 +382,7 @@ object LocalFinanceMLEngine {
             reportBuilder.append("Rekapitulasi pengeluaran dan proyeksi keuangan Anda:\n\n")
             reportBuilder.append("- **Total Belanja**: **${rp.format(totalExp)}**\n")
             reportBuilder.append("- **Rerata Transaksi**: **${rp.format(avgExp)}** per rincian\n")
-            reportBuilder.append("- **Sektor Dominan**: **$topCat** (${String.format("%.1f", topCatPct)}% dari seluruh pengeluaran)\n")
+            reportBuilder.append("- **Sektor Dominan**: **$topCat** (${String.format(Locale.forLanguageTag("id-ID"), "%.1f", topCatPct)}% dari seluruh pengeluaran)\n")
             reportBuilder.append("- **Rasio Laju Belanja Harian**: **${rp.format(calculatedDailyBurn)}** per hari\n")
             reportBuilder.append("- **Proyeksi Sisa Bulan Ini**: Sekira **${rp.format(projectedSpendRemaining)}** untuk $remainingDays hari ke depan\n")
             reportBuilder.append("- **Estimasi Saldo Akhir Bulan**: **${rp.format(estimatedBalanceEnd)}**\n\n")
